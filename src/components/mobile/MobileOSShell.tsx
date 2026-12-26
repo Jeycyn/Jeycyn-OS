@@ -1,0 +1,626 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  Activity,
+  ArrowLeft,
+  Bell,
+  Clock,
+  Compass,
+  Home,
+  Mail,
+  RefreshCw,
+  Search,
+  SlidersHorizontal,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { useContent } from '../../cms/ContentContext';
+import {
+  searchGlobalContent,
+  splitHighlightSegments,
+} from '../../os/searchEngine';
+import { useSystem } from '../../os/SystemContext';
+import { OSAppId, OSPreferences, SettingsTabId } from '../../os/types';
+import { AppWindowContent } from '../apps/AppWindowContent';
+import { AppIconGlyph, JeycynOSMark } from '../os/AppIconGlyph';
+import { AvatarImage } from '../shared/AvatarImage';
+
+interface MobileOSShellProps {
+  activeAppId: OSAppId | null;
+  preferences: OSPreferences;
+  activeSettingsTab: SettingsTabId;
+  onChangeSettingsTab: (tab: SettingsTabId) => void;
+  onOpenApp: (id: OSAppId) => void;
+  onCloseApp: () => void;
+  onUpdatePreferences: (patch: Partial<OSPreferences>) => void;
+  onResetDesktopLayout: () => void;
+  onResetAllPreferences: () => void;
+  onReplayBoot: () => void;
+}
+
+function MobileHighlightText({ text, query }: { text: string; query: string }) {
+  const segments = useMemo(() => splitHighlightSegments(text, query), [text, query]);
+  return (
+    <>
+      {segments.map((seg, idx) =>
+        seg.highlight ? (
+          <mark
+            key={idx}
+            className="bg-[#2563EB]/15 text-[#1D4ED8] rounded-[2px] px-0.5 font-semibold"
+          >
+            {seg.text}
+          </mark>
+        ) : (
+          <React.Fragment key={idx}>{seg.text}</React.Fragment>
+        )
+      )}
+    </>
+  );
+}
+
+export const MobileOSShell: React.FC<MobileOSShellProps> = ({
+  activeAppId,
+  preferences,
+  activeSettingsTab,
+  onChangeSettingsTab,
+  onOpenApp,
+  onCloseApp,
+  onUpdatePreferences,
+  onResetDesktopLayout,
+  onResetAllPreferences,
+  onReplayBoot,
+}) => {
+  const { repository, connectionSource, lastSyncedAt } = useContent();
+  const {
+    openWithIntent,
+    searchHistory,
+    recordSearchHistory,
+    clearSearchHistory,
+    notifications,
+    unreadCount,
+    markRead,
+    markAllRead,
+    dismissNotification,
+    clearNotifications,
+    isBrowserOnline,
+    backendHealthStatus,
+    pendingOperationsCount,
+    refreshSystemStatus,
+  } = useSystem();
+
+  const profile = repository.getProfile();
+  const avatarAsset = repository.getMediaAsset(profile.avatarAssetId);
+  const mobileWallpaper = repository.getMediaAsset('asset-wallpaper-mobile');
+  const allApps = repository.getDesktopApps();
+  const desktopApps = allApps.filter((a) => a.showOnDesktop);
+  const specialtyApps = repository.getSpecialties();
+
+  const [now, setNow] = useState(() => new Date());
+  const [drawerMode, setDrawerMode] = useState<'home' | 'search' | 'specialties' | 'alerts'>(
+    'home'
+  );
+  const [query, setQuery] = useState('');
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const searchResponse = useMemo(
+    () =>
+      searchGlobalContent(repository, query, {
+        maxPerGroup: preferences.searchMaxResultsPerGroup,
+      }),
+    [repository, query, preferences.searchMaxResultsPerGroup]
+  );
+
+  const activeAppConfig = activeAppId
+    ? allApps.find((a) => a.appId === activeAppId)
+    : undefined;
+
+  const timeString = now.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    ...(preferences.taskbarShowClockSeconds ? { second: '2-digit' } : {}),
+  });
+
+  return (
+    <div className="relative h-full w-full overflow-hidden bg-[#F6F8FB] flex flex-col">
+      {/* Vertical Mobile Wallpaper */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        {mobileWallpaper && (
+          <img
+            src={mobileWallpaper.url}
+            alt=""
+            referrerPolicy="no-referrer"
+            className={`w-full h-full object-cover ${
+              preferences.ambientWallpaperMotion && !preferences.reducedMotion
+                ? 'animate-wallpaper-drift'
+                : ''
+            }`}
+          />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-b from-white/35 via-transparent to-white/45" />
+      </div>
+
+      {/* Compact Top Status Header (<= 48px) */}
+      <header className="relative z-10 flex items-center justify-between px-4 h-12 shrink-0">
+        <div className="flex items-center gap-2">
+          <JeycynOSMark size={17} className="text-[#0F172A]" />
+          <span className="font-display text-xs font-semibold tracking-[0.14em] text-[#0F172A]">
+            JEYCYN OS
+          </span>
+        </div>
+        <div className="flex items-center gap-1">
+          <span className="font-mono-tabular text-xs font-medium text-[#0F172A] mr-1">
+            {timeString}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              onCloseApp();
+              setDrawerMode((prev) => (prev === 'alerts' ? 'home' : 'alerts'));
+            }}
+            aria-label={`Notifications and System Status${
+              unreadCount > 0 ? `, ${unreadCount} unread` : ''
+            }`}
+            className={`relative min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl ${
+              drawerMode === 'alerts' ? 'text-[#2563EB]' : 'text-slate-700'
+            }`}
+          >
+            <Bell size={16} />
+            {unreadCount > 0 && (
+              <span className="absolute top-2 right-2 min-w-[14px] h-[14px] px-1 rounded-full bg-[#2563EB] text-white text-[9px] font-mono-tabular font-semibold flex items-center justify-center leading-none">
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenApp('settings')}
+            aria-label="OS Preferences"
+            className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center text-slate-700"
+          >
+            <SlidersHorizontal size={16} />
+          </button>
+        </div>
+      </header>
+
+      {/* Scrollable Mobile Workspace */}
+      <main className="relative z-10 flex-1 overflow-y-auto px-4 pt-2 pb-24 space-y-5">
+        {drawerMode === 'home' && (
+          <>
+            <button
+              type="button"
+              onClick={() => onOpenApp('profile')}
+              className="w-full flex items-center gap-3.5 p-4 rounded-2xl bg-white/82 backdrop-blur-xl border border-slate-200/85 shadow-[0_12px_30px_-14px_rgba(15,23,42,0.12)] text-left active:scale-[0.99] transition-transform"
+            >
+              <AvatarImage
+                src={avatarAsset?.url}
+                alt={avatarAsset?.alt}
+                name={profile.alias || profile.fullName}
+                className="w-14 h-14 rounded-xl border border-slate-200 text-lg"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="font-display text-base font-semibold text-[#0F172A] truncate">
+                  {profile.fullName}
+                </div>
+                <div className="text-xs text-slate-600 truncate">
+                  {profile.alias} · {profile.headline}
+                </div>
+                <div className="text-[11px] font-medium tracking-[0.12em] text-[#2563EB] mt-1 truncate">
+                  {profile.philosophy}
+                </div>
+              </div>
+            </button>
+
+            <section aria-label="Applications">
+              <h2 className="text-xs font-semibold text-slate-600 px-1 mb-3">
+                Applications
+              </h2>
+              <div className="grid grid-cols-3 gap-3">
+                {desktopApps.map((app, index) => (
+                  <motion.button
+                    key={app.appId}
+                    type="button"
+                    initial={preferences.reducedMotion ? false : { opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{
+                      duration: preferences.reducedMotion ? 0 : 0.35,
+                      delay: preferences.reducedMotion ? 0 : index * 0.025,
+                      ease: [0.16, 1, 0.3, 1],
+                    }}
+                    onClick={() => onOpenApp(app.appId)}
+                    className="flex flex-col items-center justify-center gap-2 p-3 min-h-[96px] rounded-2xl bg-white/75 backdrop-blur-md border border-white/80 shadow-[0_6px_18px_-10px_rgba(15,23,42,0.12)] active:scale-95 transition-transform"
+                  >
+                    <AppIconGlyph appId={app.appId} size="md" />
+                    <span className="text-[11px] font-medium text-[#0F172A] text-center leading-tight line-clamp-2">
+                      {app.shortLabel}
+                    </span>
+                  </motion.button>
+                ))}
+              </div>
+            </section>
+          </>
+        )}
+
+        {drawerMode === 'search' && (
+          <section className="space-y-4">
+            <div className="relative">
+              <Search
+                size={16}
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                type="text"
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                aria-label="Global Search across applications and published portfolio content"
+                placeholder="Search apps, projects, docs, specialties…"
+                className="w-full pl-10 pr-10 h-12 text-sm rounded-2xl border border-slate-200 bg-white/90 backdrop-blur-xl text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 p-1"
+                >
+                  <X size={15} />
+                </button>
+              )}
+            </div>
+
+            {!query.trim() ? (
+              <div className="space-y-4">
+                {preferences.saveSearchHistory && searchHistory.length > 0 && (
+                  <div className="rounded-2xl border border-slate-200/85 bg-white/85 backdrop-blur-xl p-3.5 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        Recent Searches
+                      </span>
+                      <button
+                        type="button"
+                        onClick={clearSearchHistory}
+                        className="text-[11px] text-rose-600 font-medium"
+                      >
+                        Clear
+                      </button>
+                    </div>
+                    <div className="space-y-1">
+                      {searchHistory.map((item) => (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => setQuery(item)}
+                          className="w-full flex items-center gap-2 py-2 px-2 rounded-lg text-xs text-[#0F172A] active:bg-slate-100 text-left"
+                        >
+                          <Clock size={13} className="text-slate-400 shrink-0" />
+                          <span className="truncate">{item}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="divide-y divide-slate-200/75 rounded-2xl border border-slate-200/85 bg-white/85 backdrop-blur-xl overflow-hidden">
+                  {allApps
+                    .filter((a) => a.appId !== 'settings')
+                    .map((app) => (
+                      <button
+                        key={app.appId}
+                        type="button"
+                        onClick={() => onOpenApp(app.appId)}
+                        className="w-full flex items-center gap-3.5 px-4 py-3.5 min-h-[60px] text-left active:bg-slate-100/70"
+                      >
+                        <AppIconGlyph appId={app.appId} size="sm" />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-semibold text-[#0F172A] truncate">
+                            {app.title}
+                          </div>
+                          <div className="text-xs text-slate-500 truncate">{app.subtitle}</div>
+                        </div>
+                      </button>
+                    ))}
+                </div>
+              </div>
+            ) : searchResponse.totalCount === 0 ? (
+              <div className="p-6 rounded-2xl border border-slate-200/85 bg-white/85 text-center text-xs text-slate-500">
+                No published applications or portfolio records match &ldquo;{query.trim()}&rdquo;.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {searchResponse.groups.map((group) => (
+                  <div
+                    key={group.category}
+                    className="rounded-2xl border border-slate-200/85 bg-white/88 backdrop-blur-xl overflow-hidden divide-y divide-slate-100"
+                  >
+                    <div className="px-4 py-2 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      {group.label}
+                    </div>
+                    {group.results.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          if (query.trim().length >= 2) recordSearchHistory(query);
+                          openWithIntent(item.intent);
+                        }}
+                        className="w-full flex items-start gap-3 px-4 py-3 text-left active:bg-slate-100/70"
+                      >
+                        <AppIconGlyph appId={item.targetAppId} size="sm" />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xs font-semibold text-[#0F172A] truncate">
+                            <MobileHighlightText text={item.title} query={query} />
+                          </div>
+                          <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                            <MobileHighlightText text={item.subtitle} query={query} />
+                          </div>
+                          {item.snippet && (
+                            <div className="text-[11px] text-slate-600 line-clamp-1 mt-0.5">
+                              <MobileHighlightText text={item.snippet} query={query} />
+                            </div>
+                          )}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {drawerMode === 'specialties' && (
+          <section className="space-y-3">
+            <h2 className="text-xs font-semibold text-slate-600 px-1">
+              Specialty Laboratories
+            </h2>
+            <div className="space-y-2.5">
+              {specialtyApps.map((spec) => (
+                <button
+                  key={spec.id}
+                  type="button"
+                  onClick={() => onOpenApp(spec.appId)}
+                  className="w-full flex items-center gap-3.5 p-4 rounded-2xl bg-white/85 backdrop-blur-xl border border-slate-200/85 shadow-xs text-left active:scale-[0.99] transition-transform"
+                >
+                  <AppIconGlyph appId={spec.appId} size="md" />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold text-[#0F172A] truncate">
+                      {spec.title}
+                    </div>
+                    <div className="text-xs text-slate-500 mt-0.5 line-clamp-1">
+                      {spec.summary}
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {drawerMode === 'alerts' && (
+          <section className="space-y-4">
+            <div className="rounded-2xl border border-slate-200/85 bg-white/88 backdrop-blur-xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-[#0F172A]">
+                  <Activity size={14} className="text-[#2563EB]" />
+                  System Status
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void refreshSystemStatus(true)}
+                  disabled={pendingOperationsCount > 0}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-[#0F172A]"
+                >
+                  <RefreshCw size={11} className={pendingOperationsCount > 0 ? 'animate-spin' : ''} />
+                  Verify
+                </button>
+              </div>
+              <div className="grid grid-cols-1 gap-1.5 text-xs">
+                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50">
+                  <span className="text-slate-500">Network</span>
+                  <span className="font-medium text-[#0F172A]">
+                    {isBrowserOnline ? 'Browser Online' : 'Offline'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50">
+                  <span className="text-slate-500">Backend API</span>
+                  <span className="font-medium text-[#0F172A]">{backendHealthStatus}</span>
+                </div>
+                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50">
+                  <span className="text-slate-500">CMS Source</span>
+                  <span className="font-medium text-[#0F172A]">{connectionSource}</span>
+                </div>
+                {lastSyncedAt && (
+                  <div className="text-[11px] font-mono-tabular text-slate-400 px-1">
+                    Last synced {new Date(lastSyncedAt).toLocaleTimeString()}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200/85 bg-white/88 backdrop-blur-xl overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-200/75 flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#0F172A]">
+                  Notification Centre
+                </span>
+                <div className="flex items-center gap-2">
+                  {unreadCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={markAllRead}
+                      className="text-[11px] font-medium text-[#2563EB]"
+                    >
+                      Mark read
+                    </button>
+                  )}
+                  {notifications.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={clearNotifications}
+                      aria-label="Clear notifications"
+                      className="text-slate-500 hover:text-rose-600"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {notifications.length === 0 ? (
+                <div className="p-6 text-center text-xs text-slate-500">
+                  No system notifications recorded yet.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {notifications.map((item) => (
+                    <div
+                      key={item.id}
+                      onClick={() => markRead(item.id)}
+                      className="px-4 py-3 space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-[#0F172A]">
+                          {item.title}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            dismissNotification(item.id);
+                          }}
+                          aria-label="Dismiss"
+                          className="text-slate-400 p-1"
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
+                      <p className="text-xs text-slate-600">{item.message}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
+      </main>
+
+      {/* Thumb-Zone Bottom Navigation Dock */}
+      <nav
+        aria-label="Mobile OS Dock"
+        className="fixed bottom-0 left-0 right-0 z-30 h-[60px] bg-white/88 backdrop-blur-2xl border-t border-slate-200/85 grid grid-cols-4 items-center px-2"
+      >
+        <button
+          type="button"
+          onClick={() => {
+            onCloseApp();
+            setDrawerMode('home');
+          }}
+          className={`flex flex-col items-center justify-center min-h-[44px] gap-1 ${
+            !activeAppId && drawerMode === 'home' ? 'text-[#2563EB]' : 'text-slate-600'
+          }`}
+        >
+          <Home size={19} />
+          <span className="text-[10px] font-medium leading-none">Desktop</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            onCloseApp();
+            setDrawerMode('search');
+          }}
+          className={`flex flex-col items-center justify-center min-h-[44px] gap-1 ${
+            !activeAppId && drawerMode === 'search' ? 'text-[#2563EB]' : 'text-slate-600'
+          }`}
+        >
+          <Search size={19} />
+          <span className="text-[10px] font-medium leading-none">Search</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            onCloseApp();
+            setDrawerMode('specialties');
+          }}
+          className={`flex flex-col items-center justify-center min-h-[44px] gap-1 ${
+            !activeAppId && drawerMode === 'specialties' ? 'text-[#2563EB]' : 'text-slate-600'
+          }`}
+        >
+          <Compass size={19} />
+          <span className="text-[10px] font-medium leading-none">Labs</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onOpenApp('contact')}
+          className={`flex flex-col items-center justify-center min-h-[44px] gap-1 ${
+            activeAppId === 'contact' ? 'text-[#2563EB]' : 'text-slate-600'
+          }`}
+        >
+          <Mail size={19} />
+          <span className="text-[10px] font-medium leading-none">Contact</span>
+        </button>
+      </nav>
+
+      {/* Full-Height Mobile Application Sheet */}
+      <AnimatePresence>
+        {activeAppId && activeAppConfig && (
+          <motion.div
+            key={activeAppId}
+            initial={preferences.reducedMotion ? false : { y: '100%' }}
+            animate={{ y: 0 }}
+            exit={preferences.reducedMotion ? { opacity: 0 } : { y: '100%' }}
+            transition={{
+              duration: preferences.reducedMotion ? 0 : 0.26,
+              ease: [0.16, 1, 0.3, 1],
+            }}
+            className="fixed inset-0 z-40 flex flex-col bg-[#F6F8FB]"
+          >
+            <div className="flex items-center justify-between gap-3 px-4 h-14 bg-white/92 backdrop-blur-xl border-b border-slate-200/85 shrink-0">
+              <button
+                type="button"
+                onClick={onCloseApp}
+                aria-label="Back to Mobile Desktop"
+                className="min-w-[44px] min-h-[44px] -ml-2 flex items-center justify-center text-slate-700"
+              >
+                <ArrowLeft size={19} />
+              </button>
+              <div className="flex items-center gap-2 min-w-0">
+                <AppIconGlyph appId={activeAppId} size="sm" />
+                <span className="text-sm font-semibold text-[#0F172A] truncate">
+                  {activeAppConfig.title}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={onCloseApp}
+                aria-label="Close application"
+                className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center text-slate-600"
+              >
+                <X size={19} />
+              </button>
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-hidden">
+              <AppWindowContent
+                appId={activeAppId}
+                onOpenApp={onOpenApp}
+                preferences={preferences}
+                activeSettingsTab={activeSettingsTab}
+                onChangeSettingsTab={onChangeSettingsTab}
+                onUpdatePreferences={onUpdatePreferences}
+                onResetDesktopLayout={onResetDesktopLayout}
+                onResetAllPreferences={onResetAllPreferences}
+                onReplayBoot={onReplayBoot}
+              />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};

@@ -1,0 +1,230 @@
+import React from 'react';
+import {
+  Activity,
+  Bell,
+  BellOff,
+  CheckCircle2,
+  EyeOff,
+  LayoutGrid,
+  Minimize2,
+  RefreshCw,
+  Server,
+  SlidersHorizontal,
+  Sparkles,
+  Wifi,
+  WifiOff,
+} from 'lucide-react';
+import { useContent } from '../../cms/ContentContext';
+import { useSystem } from '../../os/SystemContext';
+import { useWindowManager } from '../../os/WindowManagerContext';
+
+interface QuickSettingsPanelProps {
+  onMinimizeAll: () => void;
+}
+
+export const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({ onMinimizeAll }) => {
+  const { connectionSource, lastSyncedAt } = useContent();
+  const { preferences, updatePreferences, openSettingsTab } = useWindowManager();
+  const {
+    quickSettingsOpen,
+    setQuickSettingsOpen,
+    isBrowserOnline,
+    backendHealthStatus,
+    backendHealth,
+    pendingOperationsCount,
+    refreshSystemStatus,
+  } = useSystem();
+
+  if (!quickSettingsOpen) return null;
+
+  const isTopBar = preferences.taskbarPosition === 'top';
+  const surfaceClass = preferences.elevatedGlassSurfaces
+    ? 'bg-white/92 backdrop-blur-2xl'
+    : 'bg-white';
+
+  const cmsLabel =
+    connectionSource === 'supabase-live'
+      ? 'Supabase Live CMS'
+      : connectionSource === 'supabase-error'
+        ? 'CMS Sync Error'
+        : 'Verified Baseline Snapshot';
+
+  const syncedTimeLabel = lastSyncedAt
+    ? new Date(lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : 'Not synced';
+
+  return (
+    <div
+      role="dialog"
+      aria-label="System Status & Quick Settings"
+      onClick={(e) => e.stopPropagation()}
+      className={`fixed right-3 z-50 w-[min(340px,calc(100vw-1.5rem))] rounded-2xl border border-slate-200/90 shadow-[0_24px_60px_-15px_rgba(15,23,42,0.22)] overflow-hidden text-xs ${surfaceClass} ${
+        isTopBar ? 'top-16' : 'bottom-16'
+      }`}
+    >
+      {/* System Health Readout */}
+      <div className="p-4 border-b border-slate-200/80 bg-white/70 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-semibold text-[#0F172A] flex items-center gap-1.5">
+            <Activity size={14} className="text-[#2563EB]" />
+            System Status
+          </span>
+          <button
+            type="button"
+            onClick={() => void refreshSystemStatus(true)}
+            disabled={pendingOperationsCount > 0}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white text-[11px] font-medium text-slate-700 hover:text-[#2563EB] disabled:opacity-50"
+          >
+            <RefreshCw size={11} className={pendingOperationsCount > 0 ? 'animate-spin' : ''} />
+            <span>Verify</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 gap-1.5 text-[11px]">
+          <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/70">
+            <span className="flex items-center gap-1.5 text-slate-600">
+              {isBrowserOnline ? (
+                <Wifi size={12} className="text-emerald-600" />
+              ) : (
+                <WifiOff size={12} className="text-rose-600" />
+              )}
+              Network
+            </span>
+            <span className="font-medium text-[#0F172A]">
+              {isBrowserOnline ? 'Browser Online' : 'Offline'}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/70">
+            <span className="flex items-center gap-1.5 text-slate-600">
+              <Server
+                size={12}
+                className={
+                  backendHealthStatus === 'connected'
+                    ? 'text-emerald-600'
+                    : backendHealthStatus === 'checking'
+                      ? 'text-amber-500'
+                      : 'text-rose-600'
+                }
+              />
+              Backend API
+            </span>
+            <span className="font-medium text-[#0F172A]">
+              {backendHealthStatus === 'connected'
+                ? 'Express Healthy'
+                : backendHealthStatus === 'checking'
+                  ? 'Checking…'
+                  : 'Unreachable'}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/70">
+            <span className="flex items-center gap-1.5 text-slate-600">
+              <CheckCircle2
+                size={12}
+                className={
+                  connectionSource === 'supabase-error' ? 'text-rose-600' : 'text-[#2563EB]'
+                }
+              />
+              CMS Source
+            </span>
+            <span className="font-medium text-[#0F172A] truncate max-w-[165px]">
+              {cmsLabel}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between text-[10px] text-slate-500 font-mono-tabular px-0.5">
+          <span>
+            DB Persist:{' '}
+            {backendHealth?.serverDbPersistenceConfigured ? 'Configured' : 'Standby'}
+          </span>
+          <span>Synced {syncedTimeLabel}</span>
+        </div>
+      </div>
+
+      {/* Real Quick Toggles */}
+      <div className="p-3 grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={() =>
+            updatePreferences({ elevatedGlassSurfaces: !preferences.elevatedGlassSurfaces })
+          }
+          className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-left transition-colors ${
+            preferences.elevatedGlassSurfaces
+              ? 'border-[#2563EB]/40 bg-[#2563EB]/8 text-[#0F172A]'
+              : 'border-slate-200 bg-white text-slate-600'
+          }`}
+        >
+          <Sparkles size={13} className="text-[#2563EB] shrink-0" />
+          <span className="text-[11px] font-medium truncate">Glass Surfaces</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => updatePreferences({ showDesktopIcons: !preferences.showDesktopIcons })}
+          className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-left transition-colors ${
+            preferences.showDesktopIcons
+              ? 'border-[#2563EB]/40 bg-[#2563EB]/8 text-[#0F172A]'
+              : 'border-slate-200 bg-white text-slate-600'
+          }`}
+        >
+          {preferences.showDesktopIcons ? (
+            <LayoutGrid size={13} className="text-[#2563EB] shrink-0" />
+          ) : (
+            <EyeOff size={13} className="text-slate-500 shrink-0" />
+          )}
+          <span className="text-[11px] font-medium truncate">Desktop Icons</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            updatePreferences({ notificationsEnabled: !preferences.notificationsEnabled })
+          }
+          className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-left transition-colors ${
+            preferences.notificationsEnabled
+              ? 'border-[#2563EB]/40 bg-[#2563EB]/8 text-[#0F172A]'
+              : 'border-slate-200 bg-white text-slate-600'
+          }`}
+        >
+          {preferences.notificationsEnabled ? (
+            <Bell size={13} className="text-[#2563EB] shrink-0" />
+          ) : (
+            <BellOff size={13} className="text-slate-500 shrink-0" />
+          )}
+          <span className="text-[11px] font-medium truncate">
+            {preferences.notificationsEnabled ? 'Alerts On' : 'Alerts Muted'}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            onMinimizeAll();
+            setQuickSettingsOpen(false);
+          }}
+          className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:border-[#2563EB]/40 text-left transition-colors"
+        >
+          <Minimize2 size={13} className="text-slate-500 shrink-0" />
+          <span className="text-[11px] font-medium truncate">Show Desktop</span>
+        </button>
+      </div>
+
+      {/* Footer Settings Link */}
+      <div className="px-3 pb-3 pt-1">
+        <button
+          type="button"
+          onClick={() => {
+            setQuickSettingsOpen(false);
+            openSettingsTab('appearance');
+          }}
+          className="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl border border-slate-200 bg-white hover:border-[#2563EB]/40 hover:text-[#2563EB] text-xs font-medium text-[#0F172A] transition-colors"
+        >
+          <SlidersHorizontal size={13} />
+          <span>Open System Settings</span>
+        </button>
+      </div>
+    </div>
+  );
+};
