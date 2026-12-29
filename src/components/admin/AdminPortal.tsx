@@ -74,7 +74,7 @@ interface AdminPortalProps {
 }
 
 const AdminWorkspaceInner: React.FC<AdminPortalProps> = ({ onExitToOS }) => {
-  const { status, adminProfile, signOut } = useAdminAuth();
+  const { status, session, sessionAal, adminProfile, signOut } = useAdminAuth();
   const { refresh: refreshPublicContent } = useContent();
 
   const [section, setSection] = useState<AdminSectionId>('dashboard');
@@ -160,7 +160,7 @@ const AdminWorkspaceInner: React.FC<AdminPortalProps> = ({ onExitToOS }) => {
         <div className="p-4 border-t border-slate-200/80 space-y-3">
           <div className="text-xs">
             <div className="font-semibold text-[#0F172A] truncate">{adminProfile.email}</div>
-            <div className="text-[11px] text-slate-500 capitalize">Role: {adminProfile.role}</div>
+            <div className="text-[11px] text-slate-500">Single-Owner Access</div>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -294,6 +294,8 @@ const AdminWorkspaceInner: React.FC<AdminPortalProps> = ({ onExitToOS }) => {
                   <AdminDashboardPanel
                     data={workspaceData}
                     adminEmail={adminProfile.email}
+                    accessToken={session?.access_token}
+                    sessionAal={sessionAal}
                     onNavigate={setSection}
                     onRefresh={() => void loadWorkspace()}
                   />

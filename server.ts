@@ -1,16 +1,26 @@
 import 'dotenv/config';
 import express from 'express';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
-import { createServer as createViteServer } from 'vite';
 import {
+  ContactIdempotencyCache,
+  extractBearerToken,
   handleContactEnquirySubmission,
+  isAllowedRequestOrigin,
   isEmailRelayConfigured,
+  isPublicSupabaseConfigured,
   isServerSupabaseConfigured,
+  normalizeConfiguredAppUrl,
+  parseIntEnv,
+  resolveSiteOrigin,
+  sanitizeServerLogDetail,
   SlidingWindowRateLimiter,
+  verifyOwnerBearerToken,
 } from './server/contactApi.ts';
 
-const PORT = Number(process.env.PORT ?? 3000);
+const PORT = parseIntEnv(process.env.PORT, 3000, { min: 1, max: 65535 });
+const TRUST_PROXY_HOPS = parseIntEnv(process.env.TRUST_PROXY_HOPS, 1, { min: 0, max: 10 });
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
 // Content-Security-Policy for the production bundle.
@@ -18,38 +28,64 @@ const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 // - Styles: 'unsafe-inline' is required because motion/React set inline style attributes.
 // - Supabase: REST/Auth/Storage over https and Realtime over wss.
 // - Fonts: Google Fonts CSS + font files (self-host them to tighten this further).
-const PRODUCTION_CSP = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' data: https://fonts.gstatic.com",
-  "img-src 'self' data: blob: https://*.supabase.co",
-  "media-src 'self' blob: https://*.supabase.co",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  'upgrade-insecure-requests',
-].join('; ');
-
-/**
- * The public origin of this site (https://yourdomain.com), used in link-preview tags.
- * Prefers an explicit APP_URL; otherwise derives it from the request, accepting only a sane Host.
- */
-function siteOriginFor(req: express.Request): string {
-  const configured = (process.env.APP_URL ?? '').trim().replace(/\/+$/, '');
-  if (/^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/i.test(configured)) return configured;
-  const host = req.get('host') ?? '';
-  return /^[a-z0-9.-]+(:\d{1,5})?$/i.test(host) ? `${req.protocol}://${host}` : '';
+function buildProductionCsp(env: NodeJS.ProcessEnv = process.env): string {
+  let supabaseHttps = 'https://*.supabase.co';
+  let supabaseWss = 'wss://*.supabase.co';
+  const configuredSupabase = normalizeConfiguredAppUrl(env.SUPABASE_URL || env.VITE_SUPABASE_URL);
+  if (configuredSupabase) {
+    try {
+      const parsed = new URL(configuredSupabase);
+      supabaseHttps = parsed.origin;
+      supabaseWss = `${parsed.protocol === 'https:' ? 'wss:' : 'ws:'}//${parsed.host}`;
+    } catch {
+      // Keep wildcard fallback if URL cannot be parsed.
+    }
+  }
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    `img-src 'self' data: blob: ${supabaseHttps}`,
+    `media-src 'self' blob: ${supabaseHttps}`,
+    `connect-src 'self' ${supabaseHttps} ${supabaseWss}`,
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    'upgrade-insecure-requests',
+  ].join('; ');
 }
 
-const contactRateLimiter = new SlidingWindowRateLimiter({
+const PRODUCTION_CSP = buildProductionCsp(process.env);
+
+// Note: Rate limiters and idempotency cache are single-instance in-memory structures.
+// Restarts clear state and multiple instances do not share counters.
+const contactIpRateLimiter = new SlidingWindowRateLimiter({
   windowMs: 15 * 60 * 1000,
   maxRequests: 5,
 });
 
-function structuredServerLog(level: 'info' | 'warn' | 'error', event: string, meta?: Record<string, unknown>) {
+const contactEmailRateLimiter = new SlidingWindowRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 3,
+});
+
+const contactGlobalEmailRateLimiter = new SlidingWindowRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 15,
+});
+
+const contactIdempotencyCache = new ContactIdempotencyCache({
+  ttlMs: 15 * 60 * 1000,
+  maxEntries: 5_000,
+});
+
+function structuredServerLog(
+  level: 'info' | 'warn' | 'error',
+  event: string,
+  meta?: Record<string, unknown>
+) {
   const payload = {
     ts: new Date().toISOString(),
     level,
@@ -68,10 +104,14 @@ async function startServer() {
   const app = express();
   // Hide framework fingerprint.
   app.disable('x-powered-by');
-  // Number of reverse proxies in front of this server (Cloud Run / Render / Railway = 1).
-  // req.ip is then derived from the proxy-appended X-Forwarded-For entry, which clients cannot forge.
-  // Override with TRUST_PROXY_HOPS if your platform adds more proxies (e.g. a CDN in front).
-  app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS ?? 1));
+  // Number of reverse proxies in front of this server (validated integer; prevents NaN).
+  app.set('trust proxy', TRUST_PROXY_HOPS);
+
+  if (IS_PRODUCTION && !normalizeConfiguredAppUrl(process.env.APP_URL)) {
+    structuredServerLog('warn', 'app_url_missing_in_production', {
+      note: 'Set APP_URL to your canonical https origin so link-preview tags are populated safely.',
+    });
+  }
 
   // Security headers across all responses
   app.use((req, res, next) => {
@@ -87,12 +127,12 @@ async function startServer() {
       res.setHeader('Content-Security-Policy', PRODUCTION_CSP);
     }
 
-    const allowedOrigin = process.env.CORS_ALLOWED_ORIGIN?.trim();
+    const allowedOrigin = normalizeConfiguredAppUrl(process.env.CORS_ALLOWED_ORIGIN);
     if (req.path.startsWith('/api/') && allowedOrigin && req.headers.origin === allowedOrigin) {
       res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
     }
 
     if (req.method === 'OPTIONS' && req.path.startsWith('/api/')) {
@@ -104,36 +144,98 @@ async function startServer() {
 
   app.use('/api', express.json({ limit: '32kb' }));
 
+  // Minimal public readiness probe (no internal configuration flags or environment strings).
   app.get('/api/health', (_req, res) => {
-    const publicUrl = (process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '').trim();
-    const publicAnon = (process.env.VITE_SUPABASE_ANON_KEY || '').trim();
-    const publicSupabaseConfigured =
-      Boolean(publicUrl.startsWith('https://') || publicUrl.startsWith('http://')) &&
-      !publicUrl.includes('YOUR_PROJECT_REF') &&
-      publicAnon.length >= 12 &&
-      !publicAnon.includes('YOUR_SUPABASE_ANON_KEY');
-
+    res.setHeader('Cache-Control', 'no-store');
     res.status(200).json({
       ok: true,
       timestamp: new Date().toISOString(),
-      environment: IS_PRODUCTION ? 'production' : 'development',
-      publicSupabaseConfigured,
-      serverDbPersistenceConfigured: isServerSupabaseConfigured(process.env),
-      emailRelayConfigured: isEmailRelayConfigured(process.env),
     });
+  });
+
+  // Owner-only backend readiness endpoint verified via Supabase Auth JWT + active owner row under RLS.
+  app.get('/api/admin/status', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const token = extractBearerToken(
+      typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined
+    );
+    if (!token) {
+      res.status(401).json({ ok: false, error: 'Authentication required.' });
+      return;
+    }
+
+    try {
+      const verification = await verifyOwnerBearerToken(token, process.env);
+      if (!verification.authorized) {
+        if (verification.reason === 'unauthenticated') {
+          res.status(401).json({ ok: false, error: 'Invalid or expired authentication token.' });
+          return;
+        }
+        if (verification.reason === 'unconfigured' || verification.reason === 'unavailable') {
+          res.status(503).json({ ok: false, error: 'Authorization service is temporarily unavailable.' });
+          return;
+        }
+        res.status(403).json({ ok: false, error: 'Owner authorization required.' });
+        return;
+      }
+
+      res.status(200).json({
+        ok: true,
+        environment: IS_PRODUCTION ? 'production' : 'development',
+        ownerAuthorizationVerified: true,
+        adminUsersVerified: true,
+        appUrlConfigured: Boolean(normalizeConfiguredAppUrl(process.env.APP_URL)),
+        publicSupabaseConfigured: isPublicSupabaseConfigured(process.env),
+        serverDbPersistenceConfigured: isServerSupabaseConfigured(process.env),
+        emailRelayConfigured: isEmailRelayConfigured(process.env),
+      });
+    } catch (err) {
+      structuredServerLog('error', 'admin_status_exception', {
+        message: sanitizeServerLogDetail(err instanceof Error ? err.message : 'Unexpected server error'),
+      });
+      res.status(503).json({ ok: false, error: 'Authorization service is temporarily unavailable.' });
+    }
   });
 
   app.post('/api/contact', async (req, res) => {
     try {
-      // req.ip honours the 'trust proxy' setting above. Never read X-Forwarded-For directly:
-      // the left-most value is supplied by the client and can be rotated to dodge rate limits.
+      const originAllowed = isAllowedRequestOrigin({
+        origin: typeof req.headers.origin === 'string' ? req.headers.origin : undefined,
+        appUrl: process.env.APP_URL,
+        corsAllowedOrigin: process.env.CORS_ALLOWED_ORIGIN,
+        requestHost: req.get('host'),
+        isProduction: IS_PRODUCTION,
+      });
+
+      if (!originAllowed) {
+        structuredServerLog('warn', 'contact_origin_rejected', {
+          hasOrigin: Boolean(req.headers.origin),
+        });
+        res.status(403).json({
+          ok: false,
+          code: 'VALIDATION_ERROR',
+          message: 'Cross-origin enquiry submission is not permitted.',
+          persisted: false,
+          emailDispatched: false,
+          emailStatus: 'not_configured',
+        });
+        return;
+      }
+
+      // req.ip honours the validated 'trust proxy' setting above.
       const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
 
       const result = await handleContactEnquirySubmission({
         body: req.body,
         ip: clientIp,
         userAgent: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : '',
-        rateLimiter: contactRateLimiter,
+        rateLimiter: contactIpRateLimiter,
+        emailRateLimiter: contactEmailRateLimiter,
+        globalEmailRateLimiter: contactGlobalEmailRateLimiter,
+        idempotencyCache: contactIdempotencyCache,
+        onInternalError: (event, detail) => {
+          structuredServerLog('error', event, { detail: sanitizeServerLogDetail(detail) });
+        },
       });
 
       if (result.body.retryAfterSeconds) {
@@ -150,7 +252,7 @@ async function startServer() {
       res.status(result.httpStatus).json(result.body);
     } catch (err) {
       structuredServerLog('error', 'contact_enquiry_exception', {
-        message: err instanceof Error ? err.message : 'Unexpected server error',
+        message: sanitizeServerLogDetail(err instanceof Error ? err.message : 'Unexpected server error'),
       });
       res.status(500).json({
         ok: false,
@@ -163,9 +265,22 @@ async function startServer() {
     }
   });
 
+  // Always return JSON 404 for unknown API endpoints instead of SPA HTML fallback.
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ ok: false, error: 'API route not found.' });
+  });
+
+  const httpServer = http.createServer(app);
+
   if (!IS_PRODUCTION) {
+    // Dynamically import Vite only in development so production startup stays lean.
+    const { createServer: createViteServer } = await import('vite');
+    // Share the app's HTTP server for the HMR WebSocket; the preview proxy only forwards this port.
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: process.env.DISABLE_HMR === 'true' ? false : { server: httpServer },
+      },
       appType: 'spa',
     });
     app.use(vite.middlewares);
@@ -182,11 +297,16 @@ async function startServer() {
     app.get('*', (req, res) => {
       const indexFile = path.join(distDir, 'index.html');
       if (fs.existsSync(indexFile)) {
-        // Share-preview tags (og:image etc.) need absolute URLs, so fill in this site's origin.
+        const siteOrigin = resolveSiteOrigin({
+          appUrl: process.env.APP_URL,
+          isProduction: IS_PRODUCTION,
+          protocol: req.protocol,
+          host: req.get('host'),
+        });
         const html = fs
           .readFileSync(indexFile, 'utf8')
           .split('__SITE_ORIGIN__')
-          .join(siteOriginFor(req));
+          .join(siteOrigin);
         res.setHeader('Cache-Control', 'no-cache');
         res.type('html').send(html);
       } else {
@@ -195,10 +315,12 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     structuredServerLog('info', 'server_listening', {
       port: PORT,
+      trustProxyHops: TRUST_PROXY_HOPS,
       mode: IS_PRODUCTION ? 'production' : 'development',
+      appUrlConfigured: Boolean(normalizeConfiguredAppUrl(process.env.APP_URL)),
       serverDbConfigured: isServerSupabaseConfigured(process.env),
       emailRelayConfigured: isEmailRelayConfigured(process.env),
     });

@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { AlertCircle, Check, Copy, ExternalLink, Info, Mail, Send } from 'lucide-react';
 import { useContent } from '../../cms/ContentContext';
+import { sanitizeChannelHref, sanitizeHttpUrl, sanitizeMailtoHref } from '../../cms/validation';
 import { useSystem } from '../../os/SystemContext';
 import { ContentErrorState, ContentLoadingState } from './shared/ContentStateView';
 
@@ -12,6 +13,7 @@ interface ValidationErrors {
 
 interface SubmissionOutcome {
   ok: boolean;
+  code?: string;
   persisted: boolean;
   enquiryId?: string;
   emailDispatched: boolean;
@@ -23,6 +25,13 @@ interface SubmissionOutcome {
     topic: string;
     message: string;
   };
+}
+
+function createDraftIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `draft-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -41,6 +50,7 @@ export const ContactApp: React.FC = () => {
   const [message, setMessage] = useState('');
   const [honeypot, setHoneypot] = useState('');
   const formLoadedAtRef = useRef<number>(Date.now());
+  const idempotencyKeyRef = useRef<string>(createDraftIdempotencyKey());
 
   const [fieldErrors, setFieldErrors] = useState<ValidationErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -114,6 +124,7 @@ export const ContactApp: React.FC = () => {
           message: payloadSnapshot.message,
           website: honeypot,
           formLoadedAtMs: formLoadedAtRef.current,
+          idempotencyKey: idempotencyKeyRef.current,
         }),
       });
 
@@ -145,12 +156,15 @@ export const ContactApp: React.FC = () => {
       if (data.code === 'BACKEND_UNCONFIGURED' || data.code === 'DATABASE_ERROR') {
         setOutcome({
           ok: false,
+          code: data.code,
           persisted: false,
           emailDispatched: Boolean(data.emailDispatched),
           emailStatus: data.emailStatus ?? 'not_configured',
           message:
             data.message ??
-            'Backend database persistence is not configured yet. Use your mail app or copy the validated draft below.',
+            (data.code === 'DATABASE_ERROR'
+              ? 'The database could not save your enquiry right now. Please retry or use your mail app below.'
+              : 'Backend database persistence is not configured yet. Use your mail app or copy the validated draft below.'),
           payload: payloadSnapshot,
         });
         notify({
@@ -203,16 +217,13 @@ export const ContactApp: React.FC = () => {
     }
   };
 
-  const buildMailtoHref = (payload: SubmissionOutcome['payload']) => {
-    const subject = encodeURIComponent(
-      `[JEYCYN OS · ${payload.topic}] Inquiry from ${payload.name}`
-    );
-    const body = encodeURIComponent(
-      `From: ${payload.name} (${payload.email})\nTopic: ${payload.topic}\n\n${payload.message}`
-    );
-    return `mailto:${contactInfo.primaryEmail}?subject=${subject}&body=${body}`;
-  };
+  const buildMailtoHref = (payload: SubmissionOutcome['payload']) =>
+    sanitizeMailtoHref(contactInfo.primaryEmail, {
+      subject: `[JEYCYN OS · ${payload.topic}] Inquiry from ${payload.name}`,
+      body: `From: ${payload.name} (${payload.email})\nTopic: ${payload.topic}\n\n${payload.message}`,
+    });
 
+  const primaryMailtoHref = sanitizeMailtoHref(contactInfo.primaryEmail);
   const professionalLinks = profile.professionalLinks ?? [];
 
   return (
@@ -247,13 +258,15 @@ export const ContactApp: React.FC = () => {
                 {copiedId === 'primary-email' ? <Check size={13} /> : <Copy size={13} />}
                 {copiedId === 'primary-email' ? 'Copied' : 'Copy Email'}
               </button>
-              <a
-                href={`mailto:${contactInfo.primaryEmail}`}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[#0F172A] text-white hover:bg-slate-800 transition-colors"
-              >
-                <span>Open Mail App</span>
-                <ExternalLink size={12} />
-              </a>
+              {primaryMailtoHref && (
+                <a
+                  href={primaryMailtoHref}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[#0F172A] text-white hover:bg-slate-800 transition-colors"
+                >
+                  <span>Open Mail App</span>
+                  <ExternalLink size={12} />
+                </a>
+              )}
             </div>
           </div>
 
@@ -280,40 +293,48 @@ export const ContactApp: React.FC = () => {
                   >
                     {copiedId === ch.id ? <Check size={13} /> : <Copy size={13} />}
                   </button>
-                  {ch.href && (
-                    <a
-                      href={ch.href}
-                      target={ch.href.startsWith('mailto:') ? undefined : '_blank'}
-                      rel={ch.href.startsWith('mailto:') ? undefined : 'noopener noreferrer'}
-                      className="text-xs font-medium text-[#2563EB] hover:underline"
-                    >
-                      Open
-                    </a>
-                  )}
+                  {(() => {
+                    const safeHref = sanitizeChannelHref(ch.href);
+                    if (!safeHref) return null;
+                    return (
+                      <a
+                        href={safeHref}
+                        target={safeHref.startsWith('mailto:') ? undefined : '_blank'}
+                        rel={safeHref.startsWith('mailto:') ? undefined : 'noopener noreferrer'}
+                        className="text-xs font-medium text-[#2563EB] hover:underline"
+                      >
+                        Open
+                      </a>
+                    );
+                  })()}
                 </div>
               </div>
             ))}
 
-            {professionalLinks.map((link) => (
-              <div
-                key={link.id}
-                className="flex items-center justify-between gap-3 px-4 py-3 text-xs"
-              >
-                <div className="min-w-0">
-                  <div className="font-semibold text-[#0F172A]">{link.label}</div>
-                  <div className="text-slate-500 truncate">{link.handleOrDomain}</div>
-                </div>
-                <a
-                  href={link.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline shrink-0"
+            {professionalLinks.map((link) => {
+              const safeUrl = sanitizeHttpUrl(link.url);
+              if (!safeUrl) return null;
+              return (
+                <div
+                  key={link.id}
+                  className="flex items-center justify-between gap-3 px-4 py-3 text-xs"
                 >
-                  <span>Visit</span>
-                  <ExternalLink size={12} />
-                </a>
-              </div>
-            ))}
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[#0F172A]">{link.label}</div>
+                    <div className="text-slate-500 truncate">{link.handleOrDomain}</div>
+                  </div>
+                  <a
+                    href={safeUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline shrink-0"
+                  >
+                    <span>Visit</span>
+                    <ExternalLink size={12} />
+                  </a>
+                </div>
+              );
+            })}
 
             {professionalLinks.length === 0 && (
               <div className="px-4 py-3 text-[11px] text-slate-500 leading-relaxed">
@@ -331,19 +352,25 @@ export const ContactApp: React.FC = () => {
               className={`p-6 rounded-2xl border space-y-4 ${
                 outcome.persisted
                   ? 'border-emerald-200 bg-emerald-50/50'
-                  : 'border-[#2563EB]/25 bg-[#F8FAFF]'
+                  : outcome.code === 'DATABASE_ERROR'
+                    ? 'border-rose-200 bg-rose-50/50'
+                    : 'border-[#2563EB]/25 bg-[#F8FAFF]'
               }`}
             >
               <div className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">
                 {outcome.persisted ? (
                   <Check size={16} className="text-emerald-600" />
+                ) : outcome.code === 'DATABASE_ERROR' ? (
+                  <AlertCircle size={16} className="text-rose-600" />
                 ) : (
                   <Info size={16} className="text-[#2563EB]" />
                 )}
                 <span>
                   {outcome.persisted
                     ? 'Enquiry Recorded in Private CMS'
-                    : 'Validated Locally (Database Persistence Unconnected)'}
+                    : outcome.code === 'DATABASE_ERROR'
+                      ? 'Enquiry Could Not Be Saved (Database Error)'
+                      : 'Validated Locally (Database Persistence Unconnected)'}
                 </span>
               </div>
 
@@ -378,13 +405,19 @@ export const ContactApp: React.FC = () => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                <a
-                  href={buildMailtoHref(outcome.payload)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] text-white hover:bg-[#1D4ED8] transition-colors"
-                >
-                  <Mail size={13} />
-                  <span>Send via Mail App</span>
-                </a>
+                {(() => {
+                  const draftHref = buildMailtoHref(outcome.payload);
+                  if (!draftHref) return null;
+                  return (
+                    <a
+                      href={draftHref}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] text-white hover:bg-[#1D4ED8] transition-colors"
+                    >
+                      <Mail size={13} />
+                      <span>Send via Mail App</span>
+                    </a>
+                  );
+                })()}
                 <button
                   type="button"
                   onClick={() =>
@@ -403,10 +436,11 @@ export const ContactApp: React.FC = () => {
                   onClick={() => {
                     setOutcome(null);
                     formLoadedAtRef.current = Date.now();
+                    idempotencyKeyRef.current = createDraftIdempotencyKey();
                   }}
                   className="px-3.5 py-2 text-xs font-medium rounded-lg text-slate-600 hover:text-[#0F172A]"
                 >
-                  Compose Another
+                  {outcome.code === 'DATABASE_ERROR' ? 'Try Again' : 'Compose Another'}
                 </button>
               </div>
             </div>
@@ -431,8 +465,11 @@ export const ContactApp: React.FC = () => {
                 </div>
               )}
 
-              {/* Honeypot anti-bot field (hidden visually and from screen readers) */}
-              <div aria-hidden="true" className="hidden">
+              {/* Honeypot anti-bot field (off-screen instead of display:none to trap naive bots safely) */}
+              <div
+                aria-hidden="true"
+                className="absolute -left-[9999px] top-auto w-px h-px overflow-hidden opacity-0 pointer-events-none"
+              >
                 <label htmlFor="contact-website">Website</label>
                 <input
                   id="contact-website"

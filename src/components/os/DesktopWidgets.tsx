@@ -3,13 +3,17 @@ import { ArrowUpRight, FolderKanban, SlidersHorizontal } from 'lucide-react';
 import { useContent } from '../../cms/ContentContext';
 import { useSystem } from '../../os/SystemContext';
 import { OSAppId, OSPreferences } from '../../os/types';
+import { StoryItem } from '../../os/storyItems';
 import { AppIconGlyph } from './AppIconGlyph';
 import { AvatarImage } from '../shared/AvatarImage';
+import { EventsAchievementsWidget } from './EventsAchievementsWidget';
 
 interface DesktopWidgetsProps {
   preferences: OSPreferences;
   onOpenApp: (id: OSAppId) => void;
   onOpenSettings: () => void;
+  onViewStory?: (story: StoryItem, origin: HTMLElement | null) => void;
+  eventsHighlighted?: boolean;
 }
 
 const QUICK_LAUNCH_IDS: OSAppId[] = ['projects', 'software-lab', 'ai-lab', 'contact'];
@@ -18,6 +22,8 @@ export const DesktopWidgets: React.FC<DesktopWidgetsProps> = ({
   preferences,
   onOpenApp,
   onOpenSettings,
+  onViewStory,
+  eventsHighlighted = false,
 }) => {
   const { repository } = useContent();
   const { openWithIntent } = useSystem();
@@ -41,7 +47,8 @@ export const DesktopWidgets: React.FC<DesktopWidgetsProps> = ({
     widgets.clockDate ||
     widgets.welcomeProfile ||
     (widgets.featuredProject && Boolean(featuredProject)) ||
-    widgets.quickLauncher;
+    widgets.quickLauncher ||
+    Boolean(onViewStory);
 
   if (!anyVisible) return null;
 
@@ -158,6 +165,15 @@ export const DesktopWidgets: React.FC<DesktopWidgetsProps> = ({
             {featuredProject.summary}
           </div>
         </button>
+      )}
+
+      {/* Events & Achievements Centre (separate from Projects Gallery) */}
+      {onViewStory && (
+        <EventsAchievementsWidget
+          surfaceClass={surfaceClass}
+          onViewStory={onViewStory}
+          highlighted={eventsHighlighted}
+        />
       )}
 
       {/* Quick Application Launcher Widget */}

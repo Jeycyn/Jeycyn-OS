@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import { ArrowUpRight, ChevronDown, Search, X } from 'lucide-react';
 import { useContent } from '../../cms/ContentContext';
+import { sanitizeHttpUrl } from '../../cms/validation';
 import { searchGlobalContent } from '../../os/searchEngine';
 import { useSystem } from '../../os/SystemContext';
 import { AppLaunchIntent } from '../../os/types';
@@ -105,7 +106,9 @@ export const AssistantBot: React.FC<AssistantBotProps> = ({ isMobile, reducedMot
       stateRef.current = createBotState(getBounds(), performance.now() / 1000, Math.random);
     }
 
-    if (reducedMotion) {
+    // Small touch screens have no free space to wander in, so a drifting bot ends up on top of app
+    // tiles and swallows taps. Park it like a standard floating action button instead.
+    if (reducedMotion || isMobile) {
       // No wandering: park the bot in the bottom-right corner.
       const park = () => {
         const b = getBounds();
@@ -433,11 +436,12 @@ export const AssistantBot: React.FC<AssistantBotProps> = ({ isMobile, reducedMot
             ) : (
               <>
                 <div className="flex flex-wrap gap-2">
-                  {quickActions.map((action) =>
-                    action.href ? (
+                  {quickActions.map((action) => {
+                    const safeHref = action.href ? sanitizeHttpUrl(action.href) : null;
+                    return safeHref ? (
                       <a
                         key={action.id}
-                        href={action.href}
+                        href={safeHref}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 rounded-full bg-[#2563EB] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1D4ED8] transition-colors"
@@ -445,7 +449,7 @@ export const AssistantBot: React.FC<AssistantBotProps> = ({ isMobile, reducedMot
                         <span>{action.label}</span>
                         <ArrowUpRight size={12} aria-hidden="true" />
                       </a>
-                    ) : (
+                    ) : action.appId ? (
                       <button
                         key={action.id}
                         type="button"
@@ -454,8 +458,8 @@ export const AssistantBot: React.FC<AssistantBotProps> = ({ isMobile, reducedMot
                       >
                         {action.label}
                       </button>
-                    )
-                  )}
+                    ) : null;
+                  })}
                 </div>
 
                 {featuredProjects.length > 0 && (

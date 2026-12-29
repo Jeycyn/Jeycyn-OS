@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowRight, ExternalLink, GitBranch } from 'lucide-react';
 import { MediaAssetRecord, ProjectRecord } from '../../../cms/schema';
+import { sanitizeHttpUrl, sanitizeMediaSrc } from '../../../cms/validation';
 
 interface ProjectCardProps {
   project: ProjectRecord;
@@ -15,18 +16,20 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
   specialtyTitle,
   onSelect,
 }) => {
-  const demoHref = project.liveUrl || project.demoUrl;
+  const demoHref = sanitizeHttpUrl(project.liveUrl || project.demoUrl);
+  const repoHref = sanitizeHttpUrl(project.repositoryUrl);
+  const coverSrc = coverAsset ? sanitizeMediaSrc(coverAsset.url) : null;
 
   return (
     <article className="group flex flex-col rounded-2xl border border-slate-200/90 bg-white hover:border-[#2563EB]/45 transition-colors overflow-hidden shadow-[0_6px_20px_-14px_rgba(15,23,42,0.12)]">
-      {coverAsset && (
+      {coverAsset && coverSrc && (
         <button
           type="button"
           onClick={() => onSelect(project.id)}
           className="aspect-[16/9] w-full bg-slate-100 overflow-hidden block text-left"
         >
           <img
-            src={coverAsset.url}
+            src={coverSrc}
             alt={coverAsset.alt}
             loading="lazy"
             decoding="async"
@@ -81,9 +84,9 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
           </button>
 
           <div className="flex items-center gap-2.5">
-            {project.repositoryUrl && (
+            {repoHref && (
               <a
-                href={project.repositoryUrl}
+                href={repoHref}
                 target="_blank"
                 rel="noopener noreferrer"
                 title="View Repository"

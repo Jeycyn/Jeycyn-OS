@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, ExternalLink, Users } from 'lucide-react';
 import { useContent } from '../../cms/ContentContext';
 import { CommunityActivityType, MediaAssetRecord } from '../../cms/schema';
+import { sanitizeHttpUrl } from '../../cms/validation';
 import { useSystem } from '../../os/SystemContext';
 import {
   ContentEmptyState,
@@ -92,17 +93,21 @@ export const CommunityApp: React.FC = () => {
             <span>Back to Community Log</span>
           </button>
 
-          {selectedActivity.externalUrl && (
-            <a
-              href={selectedActivity.externalUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-[#0F172A] hover:border-[#2563EB]/40 hover:text-[#2563EB] transition-colors"
-            >
-              <span>External Record</span>
-              <ExternalLink size={12} />
-            </a>
-          )}
+          {(() => {
+            const safeExternalUrl = sanitizeHttpUrl(selectedActivity.externalUrl);
+            if (!safeExternalUrl) return null;
+            return (
+              <a
+                href={safeExternalUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-[#0F172A] hover:border-[#2563EB]/40 hover:text-[#2563EB] transition-colors"
+              >
+                <span>External Record</span>
+                <ExternalLink size={12} />
+              </a>
+            );
+          })()}
         </div>
 
         <article className="flex-1 overflow-y-auto os-scroll p-6 sm:p-8 select-text">
@@ -268,17 +273,21 @@ export const CommunityApp: React.FC = () => {
                       <ArrowRight size={13} />
                     </button>
 
-                    {item.externalUrl && (
-                      <a
-                        href={item.externalUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-[#0F172A]"
-                      >
-                        <span>Reference</span>
-                        <ExternalLink size={12} />
-                      </a>
-                    )}
+                    {(() => {
+                      const safeExternalUrl = sanitizeHttpUrl(item.externalUrl);
+                      if (!safeExternalUrl) return null;
+                      return (
+                        <a
+                          href={safeExternalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-[#0F172A]"
+                        >
+                          <span>Reference</span>
+                          <ExternalLink size={12} />
+                        </a>
+                      );
+                    })()}
                   </div>
                 </article>
               ))}

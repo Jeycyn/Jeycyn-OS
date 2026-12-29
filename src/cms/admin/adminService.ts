@@ -22,6 +22,12 @@ import {
   validateMediaBuffer,
 } from '../mediaSecurity';
 import {
+  executeAuditInsert,
+  executeMediaDeletion,
+  type MediaDeleteResult,
+} from './adminReliability';
+export type { MediaDeleteResult };
+import {
   AchievementRecord,
   AssistantConfigRecord,
   AuditLogRecord,
@@ -105,22 +111,20 @@ async function logAudit(
 ): Promise<void> {
   const client = getSupabaseClient();
   if (!client) return;
-  try {
-    const { data } = await client.auth.getUser();
-    await client.from('cms_audit_log').insert({
-      actor_id: data.user?.id ?? null,
-      action,
-      collection,
-      record_id: recordId,
-      summary,
-    });
-  } catch (err) {
-    structuredLog('warn', 'admin-audit', 'audit_log_insert_failed', {
-      collection,
-      action,
-      error: err instanceof Error ? err.message : String(err),
-    });
-  }
+  const { data } = await client.auth.getUser().catch(() => ({ data: { user: null } }));
+  await executeAuditInsert({
+    collection,
+    action,
+    insertFn: () =>
+      client.from('cms_audit_log').insert({
+        actor_id: data.user?.id ?? null,
+        action,
+        collection,
+        record_id: recordId,
+        summary,
+      }),
+    onLog: structuredLog,
+  });
 }
 
 async function readImageDimensions(
@@ -476,7 +480,7 @@ export async function uploadMediaAsset(params: {
     aspectRatio: params.aspectRatio,
   });
 
-  const slice = await params.file.slice(0, 16).arrayBuffer();
+  const slice = await params.file.slice(0, 32).arrayBuffer();
   const validation = validateMediaBuffer({
     fileName: params.file.name,
     sizeBytes: params.file.size,
@@ -576,31 +580,124 @@ export async function updateMediaMetadata(
   clearPublicContentCache();
 }
 
-export async function deleteMediaAsset(
+async function checkLiveAssetReferences(
   asset: MediaAssetRecord,
-  snapshot: PortfolioContentSnapshot
-): Promise<void> {
-  const refs = findAssetReferences(asset.id, snapshot);
-  if (refs.inUse) {
+  fallbackSnapshot: PortfolioContentSnapshot
+): Promise<{ inUse: boolean; references: string[] }> {
+  const client = requireClient();
+  const [profileRes, projectsRes, docsRes, communityRes] = await Promise.all([
+    client.from('cms_profile').select('avatar_asset_id, media_asset_ids').limit(1).maybeSingle(),
+    client.from('cms_projects').select('title, cover_asset_id, gallery_asset_ids'),
+    client
+      .from('cms_project_documentation')
+      .select('project_id, media_asset_ids, gallery_asset_ids, diagrams'),
+    client.from('cms_community_activities').select('title, media_asset_ids'),
+  ]);
+
+  const queryErr = [profileRes, projectsRes, docsRes, communityRes].find((r) => Boolean(r.error))?.error;
+  if (queryErr) {
     throw new Error(
-      `Safe delete blocked: asset is referenced by ${refs.references.join(', ')}. Unlink references first.`
+      `Safe delete blocked: could not verify live database references (${queryErr.message}).`
     );
   }
 
-  const client = requireClient();
-  if (asset.storageBucket && asset.storagePath) {
-    const { error: storageErr } = await client.storage
-      .from(asset.storageBucket)
-      .remove([asset.storagePath]);
-    if (storageErr) {
-      throw new Error(`Storage removal failed: ${storageErr.message}`);
+  const references: string[] = [];
+  const profileRow = profileRes.data as
+    | { avatar_asset_id?: string | null; media_asset_ids?: string[] | null }
+    | null;
+  if (profileRow?.avatar_asset_id === asset.id) {
+    references.push('Profile Avatar');
+  }
+  if (Array.isArray(profileRow?.media_asset_ids) && profileRow.media_asset_ids.includes(asset.id)) {
+    references.push('Profile Media Gallery');
+  }
+
+  for (const row of (projectsRes.data ?? []) as Array<{
+    title?: string;
+    cover_asset_id?: string | null;
+    gallery_asset_ids?: string[] | null;
+  }>) {
+    if (row.cover_asset_id === asset.id) {
+      references.push(`Project Cover: ${row.title ?? 'Untitled'}`);
+    }
+    if (Array.isArray(row.gallery_asset_ids) && row.gallery_asset_ids.includes(asset.id)) {
+      references.push(`Project Gallery: ${row.title ?? 'Untitled'}`);
     }
   }
 
-  const { error } = await client.from('cms_media_assets').delete().eq('id', asset.id);
-  if (error) throw new Error(error.message);
-  await logAudit('delete', 'media_assets', asset.id, `Deleted media asset "${asset.title}"`);
+  const targetUrl = asset.url.trim();
+  const targetPath = asset.storagePath?.trim();
+
+  for (const row of (docsRes.data ?? []) as Array<{
+    project_id?: string;
+    media_asset_ids?: string[] | null;
+    gallery_asset_ids?: string[] | null;
+    diagrams?: Array<{ url?: string }> | null;
+  }>) {
+    const inIds =
+      (Array.isArray(row.media_asset_ids) && row.media_asset_ids.includes(asset.id)) ||
+      (Array.isArray(row.gallery_asset_ids) && row.gallery_asset_ids.includes(asset.id));
+    if (inIds) {
+      references.push(`Documentation (${row.project_id ?? 'unknown'})`);
+      continue;
+    }
+    const inDiagram =
+      Array.isArray(row.diagrams) &&
+      row.diagrams.some((d) => {
+        const dUrl = d?.url?.trim();
+        if (!dUrl) return false;
+        return (Boolean(targetUrl) && dUrl === targetUrl) || (targetPath !== undefined && targetPath.length > 0 && dUrl.includes(targetPath));
+      });
+    if (inDiagram) {
+      references.push(`Documentation Diagram (${row.project_id ?? 'unknown'})`);
+    }
+  }
+
+  for (const row of (communityRes.data ?? []) as Array<{
+    title?: string;
+    media_asset_ids?: string[] | null;
+  }>) {
+    if (Array.isArray(row.media_asset_ids) && row.media_asset_ids.includes(asset.id)) {
+      references.push(`Community: ${row.title ?? 'Untitled'}`);
+    }
+  }
+
+  // Merge with local snapshot check as defense-in-depth for unsaved/cached references.
+  const localRefs = findAssetReferences(asset.id, fallbackSnapshot);
+  const merged = Array.from(new Set([...references, ...localRefs.references]));
+  return { inUse: merged.length > 0, references: merged };
+}
+
+export async function deleteMediaAsset(
+  asset: MediaAssetRecord,
+  snapshot: PortfolioContentSnapshot
+): Promise<MediaDeleteResult> {
+  const client = requireClient();
+
+  const result = await executeMediaDeletion({
+    asset,
+    checkReferences: () => checkLiveAssetReferences(asset, snapshot),
+    deleteDbRow: async (assetId) => {
+      const { error } = await client.from('cms_media_assets').delete().eq('id', assetId);
+      return { error };
+    },
+    removeStorageObject: async (bucket, storagePath) => {
+      const { data, error } = await client.storage.from(bucket).remove([storagePath]);
+      return { removedCount: Array.isArray(data) ? data.length : 0, error };
+    },
+    onLog: structuredLog,
+  });
+
+  await logAudit(
+    'delete',
+    'media_assets',
+    asset.id,
+    result.storageCleanupFailed
+      ? `Deleted media metadata "${asset.title}" (storage cleanup failed)`
+      : `Deleted media asset "${asset.title}"`
+  );
   clearPublicContentCache();
+  return result;
 }
 
 export async function createPrivateMediaSignedUrl(

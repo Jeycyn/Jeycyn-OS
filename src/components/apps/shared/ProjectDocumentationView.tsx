@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useContent } from '../../../cms/ContentContext';
 import { MediaAssetRecord, ProjectRecord } from '../../../cms/schema';
+import { sanitizeHttpUrl, sanitizeMediaSrc } from '../../../cms/validation';
 import { MediaGallery } from './MediaGallery';
 
 interface ProjectDocumentationViewProps {
@@ -48,8 +49,8 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
   const hardwareComponents = doc?.hardwareComponents ?? [];
   const customSections = [...(doc?.sections ?? [])].sort((a, b) => a.order - b.order);
 
-  const repoHref = doc?.repositoryUrl || project.repositoryUrl;
-  const demoHref = doc?.demoUrl || project.liveUrl || project.demoUrl;
+  const repoHref = sanitizeHttpUrl(doc?.repositoryUrl || project.repositoryUrl);
+  const demoHref = sanitizeHttpUrl(doc?.demoUrl || project.liveUrl || project.demoUrl);
 
   const galleryAssetIds = Array.from(
     new Set([
@@ -359,27 +360,31 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
                 Architecture Diagrams
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {diagrams.map((diagram) => (
-                  <figure
-                    key={diagram.id}
-                    className="rounded-xl border border-slate-200/90 bg-white overflow-hidden"
-                  >
-                    <div className="aspect-video bg-slate-50 overflow-hidden">
-                      <img
-                        src={diagram.url}
-                        alt={diagram.title}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-contain"
-                      />
-                    </div>
-                    <figcaption className="px-3.5 py-2.5 border-t border-slate-100">
-                      <div className="text-xs font-semibold text-[#0F172A]">{diagram.title}</div>
-                      {diagram.caption && (
-                        <div className="text-[11px] text-slate-500 mt-0.5">{diagram.caption}</div>
-                      )}
-                    </figcaption>
-                  </figure>
-                ))}
+                {diagrams.map((diagram) => {
+                  const diagramSrc = sanitizeMediaSrc(diagram.url);
+                  if (!diagramSrc) return null;
+                  return (
+                    <figure
+                      key={diagram.id}
+                      className="rounded-xl border border-slate-200/90 bg-white overflow-hidden"
+                    >
+                      <div className="aspect-video bg-slate-50 overflow-hidden">
+                        <img
+                          src={diagramSrc}
+                          alt={diagram.title}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                      <figcaption className="px-3.5 py-2.5 border-t border-slate-100">
+                        <div className="text-xs font-semibold text-[#0F172A]">{diagram.title}</div>
+                        {diagram.caption && (
+                          <div className="text-[11px] text-slate-500 mt-0.5">{diagram.caption}</div>
+                        )}
+                      </figcaption>
+                    </figure>
+                  );
+                })}
               </div>
             </section>
           )}
@@ -410,19 +415,23 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
                 References &amp; External Material
               </h2>
               <ul className="space-y-1.5 text-xs">
-                {references.map((ref) => (
-                  <li key={ref.id}>
-                    <a
-                      href={ref.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-[#2563EB] hover:underline"
-                    >
-                      <span>{ref.label}</span>
-                      <ExternalLink size={11} />
-                    </a>
-                  </li>
-                ))}
+                {references.map((ref) => {
+                  const refHref = sanitizeHttpUrl(ref.url);
+                  if (!refHref) return null;
+                  return (
+                    <li key={ref.id}>
+                      <a
+                        href={refHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-[#2563EB] hover:underline"
+                      >
+                        <span>{ref.label}</span>
+                        <ExternalLink size={11} />
+                      </a>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           )}

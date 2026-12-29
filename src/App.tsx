@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { ContentProvider, useContent } from './cms/ContentContext';
 import { AppWindowContent } from './components/apps/AppWindowContent';
@@ -15,16 +15,19 @@ import { DesktopFolderModal } from './components/os/DesktopFolderModal';
 import { DesktopIconGrid } from './components/os/DesktopIconGrid';
 import { DesktopWidgets } from './components/os/DesktopWidgets';
 import { GlobalSearchPalette } from './components/os/GlobalSearchPalette';
+import { LivingDesktopCenter } from './components/os/LivingDesktopCenter';
 import {
   NotificationCentrePopover,
   NotificationToastStack,
 } from './components/os/NotificationCentre';
 import { QuickSettingsPanel } from './components/os/QuickSettingsPanel';
 import { StartMenu } from './components/os/StartMenu';
+import { StoryModeOverlay } from './components/os/StoryModeOverlay';
 import { Taskbar } from './components/os/Taskbar';
 import { WindowFrame } from './components/os/WindowFrame';
 import { BUNDLED_WALLPAPERS } from './os/assets';
 import { DESKTOP_GRID_PADDING, getGridCellMetrics } from './os/desktopStore';
+import { getStoryItemsFromRepository, StoryItem } from './os/storyItems';
 import { SystemProvider, useSystem } from './os/SystemContext';
 import { DesktopFolderItem, DesktopItem, DesktopShortcutItem, OSAppId } from './os/types';
 import { WindowManagerProvider, useWindowManager } from './os/WindowManagerContext';
@@ -36,7 +39,7 @@ function isAdminPath(pathname: string): boolean {
 }
 
 function JeycynEnvironment() {
-  const { connectionSource, error: cmsError, retry: retryCmsSync } = useContent();
+  const { repository, connectionSource, error: cmsError, retry: retryCmsSync } = useContent();
   const {
     windows,
     openWindowList,
@@ -94,6 +97,25 @@ function JeycynEnvironment() {
   const [focusStartSearch, setFocusStartSearch] = useState(false);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [refreshPulseKey, setRefreshPulseKey] = useState(0);
+  const [activeStoryId, setActiveStoryId] = useState<string | null>(null);
+  const [eventsHighlighted, setEventsHighlighted] = useState(false);
+
+  const prevFocusedElementRef = useRef<HTMLElement | null>(null);
+  const prevFocusedWindowRef = useRef<OSAppId | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+
+  const { all: allStories } = useMemo(
+    () => getStoryItemsFromRepository(repository),
+    [repository]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const handleResize = () => {
@@ -242,6 +264,76 @@ function JeycynEnvironment() {
     setRefreshPulseKey((k) => k + 1);
   }, [setRenamingItemId]);
 
+  const handleViewStory = useCallback(
+    (story: StoryItem, origin: HTMLElement | null) => {
+      prevFocusedElementRef.current =
+        origin ?? (document.activeElement as HTMLElement | null);
+      prevFocusedWindowRef.current = focusedWindowId;
+      setStartMenuOpen(false);
+      setContextMenu(null);
+      setNotificationCentreOpen(false);
+      setQuickSettingsOpen(false);
+      setActiveStoryId(story.id);
+    },
+    [focusedWindowId, setNotificationCentreOpen, setQuickSettingsOpen]
+  );
+
+  const pulseEventsHighlight = useCallback(() => {
+    setEventsHighlighted(true);
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setEventsHighlighted(false);
+      highlightTimerRef.current = null;
+    }, 1800);
+  }, []);
+
+  // Stop Story: stops playback, returns to & focuses the Events & Achievements centre
+  const handleStopStory = useCallback(
+    (story: StoryItem) => {
+      setActiveStoryId(null);
+
+      if (isMobileViewport) {
+        setMobileActiveAppId(null);
+        window.requestAnimationFrame(() => {
+          const centre = document.querySelector<HTMLElement>('[data-events-centre="true"]');
+          centre?.scrollIntoView({ behavior: preferences.reducedMotion ? 'auto' : 'smooth', block: 'center' });
+          centre?.focus();
+          pulseEventsHighlight();
+        });
+        return;
+      }
+
+      const centre = document.querySelector<HTMLElement>('[data-events-centre="true"]');
+      const centreVisible = Boolean(centre && centre.offsetParent !== null);
+      if (centre && centreVisible) {
+        centre.scrollIntoView({ behavior: preferences.reducedMotion ? 'auto' : 'smooth', block: 'center' });
+        centre.focus();
+        pulseEventsHighlight();
+      } else {
+        // Fallback when widget lane is hidden (e.g. tablet width): open corresponding app
+        openApp(story.kind === 'achievement' ? 'profile' : 'community');
+      }
+    },
+    [isMobileViewport, setMobileActiveAppId, preferences.reducedMotion, pulseEventsHighlight, openApp]
+  );
+
+  // Exit Story: stops playback, unmounts Story Mode, restores prior focus & window state
+  const handleExitStory = useCallback(() => {
+    setActiveStoryId(null);
+    const prevWin = prevFocusedWindowRef.current;
+    const prevEl = prevFocusedElementRef.current;
+    window.requestAnimationFrame(() => {
+      if (prevWin && windows[prevWin]?.isOpen && !windows[prevWin]?.isMinimized) {
+        focusWindow(prevWin);
+      }
+      if (prevEl && typeof prevEl.focus === 'function' && document.contains(prevEl)) {
+        prevEl.focus();
+      }
+    });
+  }, [windows, focusWindow]);
+
   const activeWallpaper =
     BUNDLED_WALLPAPERS.find((w) => w.id === preferences.wallpaperId) ??
     BUNDLED_WALLPAPERS[0];
@@ -306,6 +398,8 @@ function JeycynEnvironment() {
             onResetDesktopLayout={resetDesktopLayout}
             onResetAllPreferences={resetAllPreferences}
             onReplayBoot={handleReplayBoot}
+            onViewStory={handleViewStory}
+            eventsHighlighted={eventsHighlighted}
           />
         )}
 
@@ -388,11 +482,19 @@ function JeycynEnvironment() {
               }}
             />
 
+            {/* Living Desktop: Upper-Centre Profile & Projects-Only Curved Gallery */}
+            <LivingDesktopCenter
+              preferences={preferences}
+              onOpenApp={handleOpenApp}
+            />
+
             {/* Non-obstructing Configurable Desktop Widgets */}
             <DesktopWidgets
               preferences={preferences}
               onOpenApp={handleOpenApp}
               onOpenSettings={() => openSettingsTab('desktop')}
+              onViewStory={handleViewStory}
+              eventsHighlighted={eventsHighlighted}
             />
 
             {/* Open Folder Modal */}
@@ -527,6 +629,14 @@ function JeycynEnvironment() {
           <>
             <GlobalSearchPalette />
             <NotificationToastStack />
+            <StoryModeOverlay
+              stories={allStories}
+              activeStoryId={activeStoryId}
+              reducedMotion={preferences.reducedMotion}
+              onSelectStory={(storyId) => setActiveStoryId(storyId)}
+              onStopStory={handleStopStory}
+              onExitStory={handleExitStory}
+            />
             <AssistantBot isMobile={isMobileViewport} reducedMotion={preferences.reducedMotion} />
           </>
         )}

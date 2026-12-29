@@ -32,10 +32,7 @@ import { useWindowManager } from './WindowManagerContext';
 
 export interface BackendHealthPayload {
   ok: boolean;
-  service: string;
-  publicSupabaseConfigured: boolean;
-  serverDbPersistenceConfigured: boolean;
-  emailRelayConfigured: boolean;
+  timestamp: string;
 }
 
 export type BackendHealthStatus = 'checking' | 'connected' | 'unreachable';

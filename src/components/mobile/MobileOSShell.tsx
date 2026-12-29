@@ -3,22 +3,29 @@ import { AnimatePresence, motion } from 'motion/react';
 import {
   Activity,
   ArrowLeft,
+  Award,
   Bell,
+  Calendar,
   Clock,
   Compass,
+  FolderKanban,
   Home,
   Mail,
+  Play,
   RefreshCw,
   Search,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
 import { useContent } from '../../cms/ContentContext';
+import { sanitizeMediaSrc } from '../../cms/validation';
 import {
   searchGlobalContent,
   splitHighlightSegments,
 } from '../../os/searchEngine';
+import { getStoryItemsFromRepository, StoryItem } from '../../os/storyItems';
 import { useSystem } from '../../os/SystemContext';
 import { OSAppId, OSPreferences, SettingsTabId } from '../../os/types';
 import { AppWindowContent } from '../apps/AppWindowContent';
@@ -36,6 +43,8 @@ interface MobileOSShellProps {
   onResetDesktopLayout: () => void;
   onResetAllPreferences: () => void;
   onReplayBoot: () => void;
+  onViewStory?: (story: StoryItem, origin: HTMLElement | null) => void;
+  eventsHighlighted?: boolean;
 }
 
 function MobileHighlightText({ text, query }: { text: string; query: string }) {
@@ -69,6 +78,8 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
   onResetDesktopLayout,
   onResetAllPreferences,
   onReplayBoot,
+  onViewStory,
+  eventsHighlighted = false,
 }) => {
   const { repository, connectionSource, lastSyncedAt } = useContent();
   const {
@@ -94,6 +105,11 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
   const allApps = repository.getDesktopApps();
   const desktopApps = allApps.filter((a) => a.showOnDesktop);
   const specialtyApps = repository.getSpecialties();
+  const mobileProjects = repository.getProjects();
+  const { all: mobileStories } = useMemo(
+    () => getStoryItemsFromRepository(repository),
+    [repository]
+  );
 
   const [now, setNow] = useState(() => new Date());
   const [drawerMode, setDrawerMode] = useState<'home' | 'search' | 'specialties' | 'alerts'>(
@@ -241,6 +257,136 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
                 ))}
               </div>
             </section>
+
+            {/* Mobile Projects-Only Strip */}
+            {mobileProjects.length > 0 && (
+              <section aria-label="Projects Gallery" className="space-y-2.5">
+                <div className="flex items-center justify-between px-1">
+                  <h2 className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+                    <FolderKanban size={13} className="text-[#2563EB]" />
+                    <span>Projects</span>
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => onOpenApp('projects')}
+                    className="text-[11px] font-medium text-[#2563EB]"
+                  >
+                    See all
+                  </button>
+                </div>
+                <div className="flex gap-3 overflow-x-auto pb-1 snap-x snap-mandatory">
+                  {mobileProjects.map((project) => {
+                    const coverId = project.coverAssetId ?? project.galleryAssetIds?.[0];
+                    const asset = coverId ? repository.getMediaAsset(coverId) : undefined;
+                    const coverUrl =
+                      asset && asset.visibility !== 'private'
+                        ? sanitizeMediaSrc(asset.url)
+                        : undefined;
+
+                    return (
+                      <button
+                        key={project.id}
+                        type="button"
+                        onClick={() =>
+                          openWithIntent({ appId: 'projects', projectId: project.id })
+                        }
+                        className="snap-start shrink-0 w-[236px] rounded-2xl overflow-hidden bg-white/85 border border-white/85 shadow-[0_10px_26px_-16px_rgba(15,23,42,0.2)] text-left"
+                      >
+                        <div className="h-28 bg-gradient-to-br from-[#F4F7FC] to-[#DCE7F8] relative overflow-hidden">
+                          {coverUrl ? (
+                            <img
+                              src={coverUrl}
+                              alt={asset?.alt || project.title}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center">
+                              <FolderKanban size={26} className="text-[#2563EB]/45" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="p-3">
+                          <div className="text-xs font-semibold text-[#0F172A] truncate">
+                            {project.title}
+                          </div>
+                          <div className="text-[11px] text-slate-600 line-clamp-1 mt-0.5">
+                            {project.summary}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* Mobile Events & Achievements Centre */}
+            {onViewStory && (
+              <section
+                data-events-centre="true"
+                tabIndex={-1}
+                aria-label="Events and Achievements Centre"
+                className={`p-3.5 rounded-2xl bg-white/80 backdrop-blur-xl border shadow-[0_10px_26px_-16px_rgba(15,23,42,0.16)] space-y-2.5 focus:outline-none ${
+                  eventsHighlighted
+                    ? 'border-[#2563EB]/60 ring-2 ring-[#2563EB]/25'
+                    : 'border-white/85'
+                }`}
+              >
+                <h2 className="flex items-center gap-1.5 text-xs font-semibold text-[#0F172A]">
+                  <Sparkles size={13} className="text-[#2563EB]" />
+                  <span>Events & Achievements</span>
+                </h2>
+                {mobileStories.length === 0 ? (
+                  <p className="text-[11px] text-slate-500">
+                    Published events, talks and achievements will appear here once shared.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {mobileStories.map((story) => (
+                      <div
+                        key={story.id}
+                        className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white/85 border border-slate-200/75"
+                      >
+                        {story.posterUrl ? (
+                          <img
+                            src={story.posterUrl}
+                            alt={story.posterAlt || story.title}
+                            referrerPolicy="no-referrer"
+                            className="w-12 h-11 rounded-lg object-cover shrink-0 border border-slate-200/75"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-lg bg-[#2563EB]/10 text-[#2563EB] flex items-center justify-center shrink-0">
+                            {story.kind === 'achievement' ? (
+                              <Award size={16} />
+                            ) : (
+                              <Calendar size={16} />
+                            )}
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[10px] font-medium text-[#2563EB] truncate">
+                            {story.categoryLabel}
+                            {story.dateLabel ? ` · ${story.dateLabel}` : ''}
+                          </div>
+                          <div className="text-xs font-semibold text-[#0F172A] truncate">
+                            {story.title}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => onViewStory(story, e.currentTarget)}
+                          className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0F172A] text-white text-[11px] font-medium"
+                        >
+                          <Play size={10} fill="currentColor" />
+                          <span>View Story</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
           </>
         )}
 

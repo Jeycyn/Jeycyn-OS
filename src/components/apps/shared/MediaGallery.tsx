@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Expand, X } from 'lucide-react';
 import { MediaAssetRecord } from '../../../cms/schema';
+import { sanitizeMediaSrc } from '../../../cms/validation';
 
 interface MediaGalleryProps {
   assets: MediaAssetRecord[];
@@ -10,7 +11,11 @@ interface MediaGalleryProps {
 export const MediaGallery: React.FC<MediaGalleryProps> = ({ assets, columns = 2 }) => {
   const [selectedAsset, setSelectedAsset] = useState<MediaAssetRecord | null>(null);
 
-  if (assets.length === 0) return null;
+  const safeAssets = assets
+    .map((asset) => ({ asset, src: sanitizeMediaSrc(asset.url) }))
+    .filter((item): item is { asset: MediaAssetRecord; src: string } => Boolean(item.src));
+
+  if (safeAssets.length === 0) return null;
 
   return (
     <div className="space-y-3">
@@ -19,7 +24,7 @@ export const MediaGallery: React.FC<MediaGalleryProps> = ({ assets, columns = 2 
           columns === 3 ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2'
         }`}
       >
-        {assets.map((asset) => (
+        {safeAssets.map(({ asset, src }) => (
           <figure
             key={asset.id}
             className="group rounded-xl border border-slate-200/90 bg-white overflow-hidden"
@@ -31,7 +36,7 @@ export const MediaGallery: React.FC<MediaGalleryProps> = ({ assets, columns = 2 
               aria-label={`Inspect ${asset.title}`}
             >
               <img
-                src={asset.url}
+                src={src}
                 alt={asset.alt}
                 loading="lazy"
                 decoding="async"
@@ -85,12 +90,14 @@ export const MediaGallery: React.FC<MediaGalleryProps> = ({ assets, columns = 2 
               </button>
             </div>
             <div className="bg-slate-50 flex items-center justify-center max-h-[70vh] overflow-hidden p-4">
-              <img
-                src={selectedAsset.url}
-                alt={selectedAsset.alt}
-                referrerPolicy="no-referrer"
-                className="max-h-[64vh] w-auto object-contain rounded-lg"
-              />
+              {sanitizeMediaSrc(selectedAsset.url) && (
+                <img
+                  src={sanitizeMediaSrc(selectedAsset.url) ?? undefined}
+                  alt={selectedAsset.alt}
+                  referrerPolicy="no-referrer"
+                  className="max-h-[64vh] w-auto object-contain rounded-lg"
+                />
+              )}
             </div>
           </div>
         </div>

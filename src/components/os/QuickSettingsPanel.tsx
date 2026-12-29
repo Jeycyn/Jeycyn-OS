@@ -135,10 +135,7 @@ export const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({ onMinimi
         </div>
 
         <div className="flex items-center justify-between text-[10px] text-slate-500 font-mono-tabular px-0.5">
-          <span>
-            DB Persist:{' '}
-            {backendHealth?.serverDbPersistenceConfigured ? 'Configured' : 'Standby'}
-          </span>
+          <span>{backendHealth?.ok ? 'Readiness: OK' : 'Readiness: Pending'}</span>
           <span>Synced {syncedTimeLabel}</span>
         </div>
       </div>

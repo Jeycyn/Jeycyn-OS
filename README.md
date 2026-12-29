@@ -19,7 +19,12 @@ npm run dev              # http://localhost:3000
 npm test && npm run lint && npm run build
 ```
 
-## Deploy
+## Setup & Migrations
 
-See `docs/DEPLOYMENT_GUIDE.md` (hosting, env vars, Supabase setup) and
-`docs/SUPABASE_CMS_SETUP.md` (database, auth, storage). Backups: `docs/BACKUP_AND_RECOVERY.md`.
+1. Copy `.env.example` to `.env`. For `/api/contact` persistence, both `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` must be set explicitly (no fallback to `VITE_SUPABASE_URL`).
+2. Review and manually apply SQL migrations in order from `supabase/migrations/`: `0001`–`0004`, then pre-flight checks and `0005` (single-owner hardening & constraints), then `0006` (database-triggered audit log).
+
+## Operational Notes
+
+- Rate limiters and the `/api/contact` idempotency cache are single-instance in-memory stores (reset on restart; not shared across multiple instances).
+- If Resend email dispatch fails after a confirmed DB save, the enquiry remains stored with `email_dispatch_status = 'failed'` in `public.cms_contact_enquiries` and appears in the CMS Enquiries Inbox for manual follow-up.

@@ -23,11 +23,18 @@ import { AdminSectionId } from '../AdminPortal';
 interface AdminDashboardPanelProps {
   data: AdminWorkspaceData;
   adminEmail: string;
+  accessToken?: string;
+  sessionAal?: 'aal1' | 'aal2' | null;
   onNavigate: (section: AdminSectionId) => void;
   onRefresh: () => void;
 }
 
-interface BackendHealthInfo {
+interface AdminBackendStatusInfo {
+  ok: boolean;
+  ownerAuthorizationVerified?: boolean;
+  adminUsersVerified?: boolean;
+  appUrlConfigured: boolean;
+  publicSupabaseConfigured?: boolean;
   serverDbPersistenceConfigured: boolean;
   emailRelayConfigured: boolean;
 }
@@ -35,26 +42,37 @@ interface BackendHealthInfo {
 export const AdminDashboardPanel: React.FC<AdminDashboardPanelProps> = ({
   data,
   adminEmail,
+  accessToken,
+  sessionAal,
   onNavigate,
   onRefresh,
 }) => {
   const { stats, auditLogs } = data;
-  const [backendHealth, setBackendHealth] = useState<BackendHealthInfo | null>(null);
+  const [backendHealth, setBackendHealth] = useState<AdminBackendStatusInfo | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!accessToken) return;
     let active = true;
-    fetch('/api/health')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json: BackendHealthInfo | null) => {
+    setStatusError(null);
+    fetch('/api/admin/status', {
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json() as Promise<AdminBackendStatusInfo>;
+      })
+      .then((json) => {
         if (active && json) setBackendHealth(json);
       })
       .catch(() => {
-        // Optional probe; UI stays honest if /api/health is unreachable
+        if (active) setStatusError('Unavailable');
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [accessToken]);
 
   const handleDownloadBackup = () => {
     const payload = buildCmsBackupExport(data, adminEmail);
@@ -229,16 +247,42 @@ export const AdminDashboardPanel: React.FC<AdminDashboardPanelProps> = ({
             </div>
             <div className="space-y-2 text-xs">
               <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
-                <span className="text-slate-600">Database Connection</span>
-                <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
-                  <CheckCircle2 size={13} />
-                  Connected (RLS Active)
+                <span className="text-slate-600">Owner Auth &amp; Registry</span>
+                <span
+                  className={`inline-flex items-center gap-1 font-medium ${
+                    backendHealth?.ownerAuthorizationVerified && backendHealth?.adminUsersVerified
+                      ? 'text-emerald-700'
+                      : statusError
+                        ? 'text-amber-700'
+                        : 'text-slate-500'
+                  }`}
+                >
+                  {backendHealth?.ownerAuthorizationVerified && backendHealth?.adminUsersVerified ? (
+                    <>
+                      <CheckCircle2 size={13} />
+                      Owner Verified (admin_users)
+                    </>
+                  ) : (
+                    statusError ?? 'Verifying…'
+                  )}
                 </span>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
-                <span className="text-slate-600">Authorized Admin</span>
+                <span className="text-slate-600">Authorized Owner</span>
                 <span className="font-mono-tabular text-[#0F172A] truncate max-w-[190px]">
                   {adminEmail}
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                <span className="text-slate-600">Session MFA Indicator</span>
+                <span
+                  className={`font-medium ${
+                    sessionAal === 'aal2' ? 'text-emerald-700' : 'text-amber-700'
+                  }`}
+                >
+                  {sessionAal === 'aal2'
+                    ? 'AAL2 (Advisory · Verify DB Policy)'
+                    : 'AAL1 (Advisory · Enroll MFA)'}
                 </span>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
@@ -248,7 +292,7 @@ export const AdminDashboardPanel: React.FC<AdminDashboardPanelProps> = ({
                     ? backendHealth.serverDbPersistenceConfigured
                       ? 'Ready (/api/contact)'
                       : 'Server key unset'
-                    : 'Probing /api/health…'}
+                    : statusError ?? 'Checking owner status…'}
                 </span>
               </div>
               <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
@@ -258,7 +302,21 @@ export const AdminDashboardPanel: React.FC<AdminDashboardPanelProps> = ({
                     ? backendHealth.emailRelayConfigured
                       ? 'Configured (Resend)'
                       : 'Not configured'
-                    : 'Checking…'}
+                    : statusError ?? 'Checking…'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-1.5 border-b border-slate-100">
+                <span className="text-slate-600">Canonical APP_URL</span>
+                <span
+                  className={`font-medium ${
+                    backendHealth?.appUrlConfigured ? 'text-emerald-700' : 'text-amber-700'
+                  }`}
+                >
+                  {backendHealth
+                    ? backendHealth.appUrlConfigured
+                      ? 'Configured'
+                      : 'Unset'
+                    : statusError ?? 'Checking…'}
                 </span>
               </div>
               <div className="flex items-center justify-between py-1.5">

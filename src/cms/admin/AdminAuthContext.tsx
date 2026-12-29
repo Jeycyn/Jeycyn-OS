@@ -20,14 +20,17 @@ export type AdminAuthStatus =
 export interface AdminUserProfile {
   userId: string;
   email: string;
-  role: 'admin' | 'super_admin';
+  role: 'owner';
 }
+
+export type SessionAal = 'aal1' | 'aal2' | null;
 
 interface AdminAuthContextValue {
   status: AdminAuthStatus;
   session: Session | null;
   user: User | null;
   adminProfile: AdminUserProfile | null;
+  sessionAal: SessionAal;
   authError: string | null;
   signInWithPassword: (email: string, password: string) => Promise<{ ok: boolean; message?: string }>;
   signInWithMagicLink: (email: string) => Promise<{ ok: boolean; message?: string }>;
@@ -44,64 +47,99 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
   const [session, setSession] = useState<Session | null>(null);
   const [adminProfile, setAdminProfile] = useState<AdminUserProfile | null>(null);
+  const [sessionAal, setSessionAal] = useState<SessionAal>(null);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const verifyAdminRow = useCallback(async (activeSession: Session | null) => {
-    const client = getSupabaseClient();
-    if (!client) {
-      setStatus('unconfigured');
-      return;
+  const readJwtAal = (accessToken?: string): SessionAal => {
+    if (!accessToken) return null;
+    try {
+      const parts = accessToken.split('.');
+      if (parts.length < 2) return null;
+      const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+      const payload = JSON.parse(atob(padded)) as { aal?: string };
+      return payload.aal === 'aal2' ? 'aal2' : payload.aal === 'aal1' ? 'aal1' : null;
+    } catch {
+      return null;
     }
+  };
 
-    if (!activeSession?.user) {
-      setSession(null);
-      setAdminProfile(null);
-      setStatus('unauthenticated');
-      return;
-    }
+  const verifyAdminRow = useCallback(
+    async (activeSession: Session | null): Promise<{ authorized: boolean; message?: string }> => {
+      const client = getSupabaseClient();
+      if (!client) {
+        setStatus('unconfigured');
+        return { authorized: false, message: 'Supabase credentials are not configured.' };
+      }
 
-    // Check token expiry defensively
-    if (activeSession.expires_at && activeSession.expires_at * 1000 <= Date.now()) {
-      setSession(null);
-      setAdminProfile(null);
-      setStatus('expired');
-      setAuthError('Your admin session expired. Please sign in again.');
-      return;
-    }
+      if (!activeSession?.user) {
+        setSession(null);
+        setAdminProfile(null);
+        setSessionAal(null);
+        setStatus('unauthenticated');
+        return { authorized: false, message: 'No active authenticated session.' };
+      }
 
-    setSession(activeSession);
+      // Check token expiry defensively
+      if (activeSession.expires_at && activeSession.expires_at * 1000 <= Date.now()) {
+        const message = 'Your admin session expired. Please sign in again.';
+        setSession(null);
+        setAdminProfile(null);
+        setSessionAal(null);
+        setStatus('expired');
+        setAuthError(message);
+        return { authorized: false, message };
+      }
 
-    const { data, error } = await client
-      .from('admin_users')
-      .select('user_id, email, role, active')
-      .eq('user_id', activeSession.user.id)
-      .eq('active', true)
-      .maybeSingle();
+      setSession(activeSession);
+      setSessionAal(readJwtAal(activeSession.access_token));
 
-    if (error) {
-      setAdminProfile(null);
-      setStatus('unauthorized');
-      setAuthError(`Authorization check failed: ${error.message}`);
-      return;
-    }
+      const { data, error } = await client
+        .from('admin_users')
+        .select('user_id, email, role, active')
+        .eq('user_id', activeSession.user.id)
+        .eq('active', true)
+        .eq('role', 'owner')
+        .limit(2);
 
-    if (!data) {
-      setAdminProfile(null);
-      setStatus('unauthorized');
-      setAuthError(
-        'This account is authenticated but has not been provisioned in public.admin_users. Public sign-ups cannot access the CMS.'
-      );
-      return;
-    }
+      if (error) {
+        const message = 'Unable to verify owner authorization right now. Please try again.';
+        setAdminProfile(null);
+        setStatus('unauthorized');
+        setAuthError(message);
+        return { authorized: false, message };
+      }
 
-    setAdminProfile({
-      userId: String(data.user_id),
-      email: String(data.email),
-      role: data.role === 'super_admin' ? 'super_admin' : 'admin',
-    });
-    setAuthError(null);
-    setStatus('authenticated');
-  }, []);
+      const rows = Array.isArray(data) ? data : [];
+      if (rows.length !== 1) {
+        const message =
+          'This account is authenticated but has not been provisioned as the sole active owner in public.admin_users. Public sign-ups and legacy roles cannot access the CMS.';
+        setAdminProfile(null);
+        setStatus('unauthorized');
+        setAuthError(message);
+        return { authorized: false, message };
+      }
+
+      const row = rows[0] as { user_id?: unknown; email?: unknown; role?: unknown; active?: unknown };
+      if (row.user_id !== activeSession.user.id || row.active !== true || row.role !== 'owner') {
+        const message = 'Owner authorization check failed for this account.';
+        setAdminProfile(null);
+        setStatus('unauthorized');
+        setAuthError(message);
+        return { authorized: false, message };
+      }
+
+      setAdminProfile({
+        userId: String(row.user_id),
+        email: String(row.email ?? ''),
+        role: 'owner',
+      });
+      setAuthError(null);
+      setStatus('authenticated');
+      return { authorized: true };
+    },
+    []
+  );
 
   useEffect(() => {
     const client = getSupabaseClient();
@@ -161,7 +199,13 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setAuthError(error.message);
         return { ok: false, message: error.message };
       }
-      await verifyAdminRow(data.session);
+      const authCheck = await verifyAdminRow(data.session);
+      if (!authCheck.authorized) {
+        return {
+          ok: false,
+          message: authCheck.message ?? 'This account is not authorized to access the CMS.',
+        };
+      }
       return { ok: true };
     },
     [verifyAdminRow]
@@ -216,6 +260,7 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
     setSession(null);
     setAdminProfile(null);
+    setSessionAal(null);
     setAuthError(null);
     setStatus(isSupabaseConfigured ? 'unauthenticated' : 'unconfigured');
   }, []);
@@ -233,6 +278,7 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       session,
       user: session?.user ?? null,
       adminProfile,
+      sessionAal,
       authError,
       signInWithPassword,
       signInWithMagicLink,
@@ -244,6 +290,7 @@ export const AdminAuthProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       status,
       session,
       adminProfile,
+      sessionAal,
       authError,
       signInWithPassword,
       signInWithMagicLink,

@@ -18,7 +18,13 @@ import { MediaAssetRecord } from '../../cms/schema';
 import { useSystem } from '../../os/SystemContext';
 import { OSAppId } from '../../os/types';
 import { AppIconGlyph } from '../os/AppIconGlyph';
-import { isSafeHttpUrl } from '../../cms/validation';
+import {
+  isSafeHttpUrl,
+  sanitizeChannelHref,
+  sanitizeHttpUrl,
+  sanitizeMailtoHref,
+  sanitizeMediaSrc,
+} from '../../cms/validation';
 import { AvatarImage } from '../shared/AvatarImage';
 import {
   ContentEmptyState,
@@ -160,7 +166,7 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
           <div className="max-w-2xl space-y-7">
             <div className="flex flex-col sm:flex-row sm:items-center gap-6">
               <AvatarImage
-                src={avatarAsset?.url}
+                src={sanitizeMediaSrc(avatarAsset?.url)}
                 alt={avatarAsset?.alt}
                 name={displayName}
                 className="w-24 h-24 rounded-2xl border border-slate-200 shadow-sm text-3xl"
@@ -238,14 +244,18 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
                   <span>Download CV</span>
                 </a>
               )}
-              {contactInfo.primaryEmail && (
-                <a
-                  href={`mailto:${contactInfo.primaryEmail}`}
-                  className="text-xs text-slate-500 hover:text-[#2563EB] hover:underline"
-                >
-                  {contactInfo.primaryEmail}
-                </a>
-              )}
+              {(() => {
+                const safePrimaryMailto = sanitizeMailtoHref(contactInfo.primaryEmail);
+                if (!safePrimaryMailto) return null;
+                return (
+                  <a
+                    href={safePrimaryMailto}
+                    className="text-xs text-slate-500 hover:text-[#2563EB] hover:underline"
+                  >
+                    {contactInfo.primaryEmail}
+                  </a>
+                );
+              })()}
             </div>
 
             {specialties.length > 0 && (
@@ -493,17 +503,21 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
                       </div>
                     )}
                     <p className="text-sm text-slate-600 leading-relaxed">{item.summary}</p>
-                    {item.verificationUrl && (
-                      <a
-                        href={item.verificationUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline pt-1"
-                      >
-                        <span>Verify Record</span>
-                        <ExternalLink size={12} />
-                      </a>
-                    )}
+                    {(() => {
+                      const safeVerifyUrl = sanitizeHttpUrl(item.verificationUrl);
+                      if (!safeVerifyUrl) return null;
+                      return (
+                        <a
+                          href={safeVerifyUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline pt-1"
+                        >
+                          <span>Verify Record</span>
+                          <ExternalLink size={12} />
+                        </a>
+                      );
+                    })()}
                   </article>
                 ))}
               </div>
@@ -533,40 +547,48 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
                       <div className="text-xs font-semibold text-[#0F172A]">{ch.label}</div>
                       <div className="text-xs text-slate-500">{ch.value}</div>
                     </div>
-                    {ch.href && (
-                      <a
-                        href={ch.href}
-                        target={ch.href.startsWith('mailto:') ? undefined : '_blank'}
-                        rel={ch.href.startsWith('mailto:') ? undefined : 'noopener noreferrer'}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline shrink-0"
-                      >
-                        <span>Open</span>
-                        <ExternalLink size={12} />
-                      </a>
-                    )}
+                    {(() => {
+                      const safeHref = sanitizeChannelHref(ch.href);
+                      if (!safeHref) return null;
+                      return (
+                        <a
+                          href={safeHref}
+                          target={safeHref.startsWith('mailto:') ? undefined : '_blank'}
+                          rel={safeHref.startsWith('mailto:') ? undefined : 'noopener noreferrer'}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline shrink-0"
+                        >
+                          <span>Open</span>
+                          <ExternalLink size={12} />
+                        </a>
+                      );
+                    })()}
                   </div>
                 ))}
 
-                {professionalLinks.map((link) => (
-                  <div
-                    key={link.id}
-                    className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
-                  >
-                    <div>
-                      <div className="text-xs font-semibold text-[#0F172A]">{link.label}</div>
-                      <div className="text-xs text-slate-500">{link.handleOrDomain}</div>
-                    </div>
-                    <a
-                      href={link.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline shrink-0"
+                {professionalLinks.map((link) => {
+                  const safeUrl = sanitizeHttpUrl(link.url);
+                  if (!safeUrl) return null;
+                  return (
+                    <div
+                      key={link.id}
+                      className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
                     >
-                      <span>Visit</span>
-                      <ExternalLink size={12} />
-                    </a>
-                  </div>
-                ))}
+                      <div>
+                        <div className="text-xs font-semibold text-[#0F172A]">{link.label}</div>
+                        <div className="text-xs text-slate-500">{link.handleOrDomain}</div>
+                      </div>
+                      <a
+                        href={safeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline shrink-0"
+                      >
+                        <span>Visit</span>
+                        <ExternalLink size={12} />
+                      </a>
+                    </div>
+                  );
+                })}
               </div>
 
               {professionalLinks.length === 0 && (

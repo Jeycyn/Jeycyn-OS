@@ -5,6 +5,7 @@ export type SafeMediaMime =
   | 'image/png'
   | 'image/webp'
   | 'image/gif'
+  | 'image/avif'
   | 'application/pdf';
 
 export interface MediaValidationResult {
@@ -76,6 +77,27 @@ export function detectMimeFromMagicBytes(bytes: Uint8Array): {
     return { mime: 'image/webp', extension: 'webp' };
   }
 
+  // AVIF (ISO BMFF): ....ftyp followed by 'avif' or 'avis' major/compatible brand
+  if (
+    bytes.length >= 12 &&
+    bytes[4] === 0x66 && // f
+    bytes[5] === 0x74 && // t
+    bytes[6] === 0x79 && // y
+    bytes[7] === 0x70    // p
+  ) {
+    const scanLimit = Math.min(bytes.length - 4, 28);
+    for (let offset = 8; offset <= scanLimit; offset += 4) {
+      const isAvifBrand =
+        bytes[offset] === 0x61 && // a
+        bytes[offset + 1] === 0x76 && // v
+        bytes[offset + 2] === 0x69 && // i
+        (bytes[offset + 3] === 0x66 || bytes[offset + 3] === 0x73); // f or s
+      if (isAvifBrand) {
+        return { mime: 'image/avif', extension: 'avif' };
+      }
+    }
+  }
+
   // PDF: %PDF-
   if (
     bytes.length >= 5 &&
@@ -121,7 +143,7 @@ export function validateMediaBuffer(params: {
     return {
       valid: false,
       error:
-        'Unrecognized or disallowed file signature. Only verified JPEG, PNG, WebP, GIF (or PDF for private storage) are permitted.',
+        'Unrecognized or disallowed file signature. Only verified JPEG, PNG, WebP, GIF, AVIF (public) or JPEG, PNG, WebP, PDF (private) are permitted.',
     };
   }
 
@@ -129,6 +151,13 @@ export function validateMediaBuffer(params: {
     return {
       valid: false,
       error: 'PDF documents must be uploaded to the private storage bucket, not public media.',
+    };
+  }
+
+  if (visibility === 'private' && (detected.mime === 'image/gif' || detected.mime === 'image/avif')) {
+    return {
+      valid: false,
+      error: `${detected.mime} is not permitted in private storage. Use JPEG, PNG, WebP, or PDF.`,
     };
   }
 
@@ -211,9 +240,26 @@ export function findAssetReferences(
     }
   }
 
+  const targetAsset = snapshot.mediaAssets[assetId];
+
   for (const doc of snapshot.projectDocumentation) {
     if (doc.mediaAssetIds.includes(assetId) || doc.galleryAssetIds?.includes(assetId)) {
       references.push(`Documentation (${doc.projectId})`);
+      continue;
+    }
+    if (targetAsset && doc.diagrams && doc.diagrams.length > 0) {
+      const targetUrl = targetAsset.url.trim();
+      const targetPath = targetAsset.storagePath?.trim();
+      const usedInDiagram = doc.diagrams.some((diagram) => {
+        const dUrl = diagram.url?.trim();
+        if (!dUrl) return false;
+        if (targetUrl && dUrl === targetUrl) return true;
+        if (targetPath && dUrl.includes(targetPath)) return true;
+        return false;
+      });
+      if (usedInDiagram) {
+        references.push(`Documentation Diagram (${doc.projectId})`);
+      }
     }
   }
 

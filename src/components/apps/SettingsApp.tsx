@@ -1012,9 +1012,9 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                   </span>
                 </div>
                 <div className="flex items-center justify-between px-4 py-3">
-                  <span className="text-slate-500">Server DB Enquiry Persistence</span>
+                  <span className="text-slate-500">API Readiness</span>
                   <span className="font-mono-tabular font-medium text-[#0F172A]">
-                    {backendHealth?.serverDbPersistenceConfigured ? 'Configured' : 'Standby (Unconfigured)'}
+                    {backendHealth?.ok ? 'OK' : 'Pending'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between px-4 py-3">

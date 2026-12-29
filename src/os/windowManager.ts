@@ -104,7 +104,7 @@ export function createInitialWindowManagerState(
     windows.profile = {
       id: 'profile',
       isOpen: true,
-      isMinimized: false,
+      isMinimized: true,
       isMaximized: false,
       zIndex: 11,
       position: { x: safeX, y: safeY },
@@ -126,7 +126,7 @@ export function createInitialWindowManagerState(
 
   return {
     windows,
-    focusedWindowId: profileCfg ? 'profile' : null,
+    focusedWindowId: null,
     recentAppIds: ['profile', 'projects'],
   };
 }

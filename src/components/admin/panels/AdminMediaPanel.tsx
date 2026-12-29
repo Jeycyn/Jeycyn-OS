@@ -19,6 +19,7 @@ import {
 } from '../../../cms/admin/adminService';
 import { findAssetReferences, getOrphanMediaAssets } from '../../../cms/mediaSecurity';
 import { MediaAssetRecord, PortfolioContentSnapshot } from '../../../cms/schema';
+import { sanitizeHttpUrl, sanitizeMediaSrc } from '../../../cms/validation';
 
 interface AdminMediaPanelProps {
   snapshot: PortfolioContentSnapshot;
@@ -49,7 +50,7 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ snapshot, onRe
     url: string;
   } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ kind: 'ok' | 'warn' | 'error'; text: string } | null>(null);
 
   const allAssets = useMemo(
     () => Object.values(snapshot.mediaAssets),
@@ -145,9 +146,23 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ snapshot, onRe
     if (!confirmDelete) return;
     setFeedback(null);
     try {
-      await deleteMediaAsset(confirmDelete, snapshot);
+      const result = await deleteMediaAsset(confirmDelete, snapshot);
       await onReload();
-      setFeedback({ kind: 'ok', text: `Deleted asset "${confirmDelete.title}".` });
+      if (result.storageCleanupFailed) {
+        setFeedback({
+          kind: 'warn',
+          text:
+            result.warning ??
+            `Deleted metadata for "${confirmDelete.title}", but storage object cleanup failed. Remove the orphaned file manually in Supabase Storage.`,
+        });
+      } else if (result.storageAlreadyMissing) {
+        setFeedback({
+          kind: 'ok',
+          text: `Deleted asset "${confirmDelete.title}". Note: storage object was already absent.`,
+        });
+      } else {
+        setFeedback({ kind: 'ok', text: `Deleted asset "${confirmDelete.title}".` });
+      }
       setConfirmDelete(null);
     } catch (err) {
       setFeedback({
@@ -198,7 +213,9 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ snapshot, onRe
           className={`p-3.5 rounded-xl border text-xs ${
             feedback.kind === 'ok'
               ? 'border-emerald-200 bg-emerald-50/70 text-emerald-800'
-              : 'border-rose-200 bg-rose-50/70 text-rose-700'
+              : feedback.kind === 'warn'
+                ? 'border-amber-300 bg-amber-50/80 text-amber-900'
+                : 'border-rose-200 bg-rose-50/70 text-rose-700'
           }`}
         >
           {feedback.text}
@@ -446,15 +463,19 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ snapshot, onRe
                       <FileLock2 size={24} className="text-[#2563EB]" />
                       <span className="text-[11px] font-medium">Private Storage Asset</span>
                     </div>
-                  ) : (
+                  ) : sanitizeMediaSrc(asset.url) ? (
                     <img
-                      src={asset.url}
+                      src={sanitizeMediaSrc(asset.url) ?? undefined}
                       alt={asset.alt}
                       loading="lazy"
                       decoding="async"
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
                     />
+                  ) : (
+                    <div className="flex flex-col items-center gap-1.5 text-slate-400">
+                      <span className="text-[11px] font-medium">Blocked invalid media URL</span>
+                    </div>
                   )}
                 </div>
 
@@ -563,11 +584,16 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ snapshot, onRe
             </div>
             <div className="p-5 bg-slate-50 flex flex-col items-center gap-4">
               {signedPreview.asset.mimeType.startsWith('image/') ? (
-                <img
-                  src={signedPreview.url}
-                  alt={signedPreview.asset.alt}
-                  className="max-h-[55vh] w-auto rounded-lg object-contain"
-                />
+                sanitizeMediaSrc(signedPreview.url) ? (
+                  <img
+                    src={sanitizeMediaSrc(signedPreview.url) ?? undefined}
+                    alt={signedPreview.asset.alt}
+                    referrerPolicy="no-referrer"
+                    className="max-h-[55vh] w-auto rounded-lg object-contain"
+                  />
+                ) : (
+                  <p className="text-xs text-rose-600">Blocked invalid signed preview URL.</p>
+                )
               ) : (
                 <div className="p-6 text-center space-y-3">
                   <FileLock2 size={32} className="mx-auto text-[#2563EB]" />
@@ -575,15 +601,17 @@ export const AdminMediaPanel: React.FC<AdminMediaPanelProps> = ({ snapshot, onRe
                     Document verified ({signedPreview.asset.mimeType}). Open in a secure tab before
                     the 60s signature expires:
                   </p>
-                  <a
-                    href={signedPreview.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] text-white"
-                  >
-                    <ExternalLink size={13} />
-                    <span>Open Signed Document</span>
-                  </a>
+                  {sanitizeHttpUrl(signedPreview.url) && (
+                    <a
+                      href={sanitizeHttpUrl(signedPreview.url) ?? undefined}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[#2563EB] text-white"
+                    >
+                      <ExternalLink size={13} />
+                      <span>Open Signed Document</span>
+                    </a>
+                  )}
                 </div>
               )}
             </div>

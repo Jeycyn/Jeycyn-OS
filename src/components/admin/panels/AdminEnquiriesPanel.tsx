@@ -14,6 +14,7 @@ import {
   updateContactEnquiry,
 } from '../../../cms/admin/adminService';
 import { ContactEnquiryRecord, ContactEnquiryStatus } from '../../../cms/schema';
+import { sanitizeMailtoHref } from '../../../cms/validation';
 
 interface AdminEnquiriesPanelProps {
   enquiries: ContactEnquiryRecord[];
@@ -261,13 +262,20 @@ export const AdminEnquiriesPanel: React.FC<AdminEnquiriesPanelProps> = ({
                     {selected.senderName}
                   </h2>
                   <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 mt-1">
-                    <a
-                      href={`mailto:${selected.senderEmail}`}
-                      className="inline-flex items-center gap-1 text-[#2563EB] hover:underline"
-                    >
-                      <Mail size={12} />
-                      <span>{selected.senderEmail}</span>
-                    </a>
+                    {sanitizeMailtoHref(selected.senderEmail) ? (
+                      <a
+                        href={sanitizeMailtoHref(selected.senderEmail)}
+                        className="inline-flex items-center gap-1 text-[#2563EB] hover:underline"
+                      >
+                        <Mail size={12} />
+                        <span>{selected.senderEmail}</span>
+                      </a>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-slate-500">
+                        <Mail size={12} />
+                        <span>{selected.senderEmail}</span>
+                      </span>
+                    )}
                     <span>·</span>
                     <span>Topic: {selected.topic}</span>
                   </div>

@@ -1,11 +1,12 @@
 import crypto from 'node:crypto';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { contactEnquirySubmissionSchema } from '../src/cms/validation.ts';
 
 export interface RateLimitCheck {
   allowed: boolean;
   remaining: number;
   retryAfterSeconds: number;
+  slotTimestamp?: number;
 }
 
 export class SlidingWindowRateLimiter {
@@ -50,12 +51,241 @@ export class SlidingWindowRateLimiter {
       allowed: true,
       remaining: Math.max(0, this.maxRequests - recent.length),
       retryAfterSeconds: 0,
+      slotTimestamp: nowMs,
     };
+  }
+
+  /**
+   * Release a previously consumed slot when downstream persistence fails (502/503)
+   * so transient outages do not lock out legitimate callers.
+   */
+  release(key: string, slotTimestamp?: number): void {
+    if (slotTimestamp === undefined) return;
+    const stamps = this.buckets.get(key);
+    if (!stamps) return;
+    const idx = stamps.lastIndexOf(slotTimestamp);
+    if (idx === -1) return;
+    stamps.splice(idx, 1);
+    if (stamps.length === 0) {
+      this.buckets.delete(key);
+    } else {
+      this.buckets.set(key, stamps);
+    }
+  }
+}
+
+export class ContactIdempotencyCache {
+  private readonly ttlMs: number;
+  private readonly maxEntries: number;
+  private readonly completed = new Map<
+    string,
+    { expiresAtMs: number; payloadHash: string; response: ContactSubmissionResponse }
+  >();
+  private readonly inFlight = new Map<
+    string,
+    { payloadHash: string; promise: Promise<ContactSubmissionResponse> }
+  >();
+
+  constructor(options?: { ttlMs?: number; maxEntries?: number }) {
+    this.ttlMs = options?.ttlMs ?? 15 * 60 * 1000;
+    this.maxEntries = options?.maxEntries ?? 5_000;
+  }
+
+  private sweep(nowMs: number): void {
+    for (const [k, entry] of this.completed) {
+      if (entry.expiresAtMs <= nowMs) this.completed.delete(k);
+    }
+    while (this.completed.size >= this.maxEntries) {
+      const oldestKey = this.completed.keys().next().value;
+      if (!oldestKey) break;
+      this.completed.delete(oldestKey);
+    }
+  }
+
+  getCompleted(
+    key: string,
+    payloadHash: string,
+    nowMs = Date.now()
+  ): { status: 'hit'; response: ContactSubmissionResponse } | { status: 'conflict' } | undefined {
+    this.sweep(nowMs);
+    const entry = this.completed.get(key);
+    if (!entry) return undefined;
+    if (entry.expiresAtMs <= nowMs) {
+      this.completed.delete(key);
+      return undefined;
+    }
+    if (entry.payloadHash !== payloadHash) {
+      return { status: 'conflict' };
+    }
+    return { status: 'hit', response: entry.response };
+  }
+
+  getInFlight(
+    key: string,
+    payloadHash: string
+  ): { status: 'hit'; promise: Promise<ContactSubmissionResponse> } | { status: 'conflict' } | undefined {
+    const entry = this.inFlight.get(key);
+    if (!entry) return undefined;
+    if (entry.payloadHash !== payloadHash) {
+      return { status: 'conflict' };
+    }
+    return { status: 'hit', promise: entry.promise };
+  }
+
+  setInFlight(key: string, payloadHash: string, promise: Promise<ContactSubmissionResponse>): void {
+    this.inFlight.set(key, { payloadHash, promise });
+  }
+
+  clearInFlight(key: string): void {
+    this.inFlight.delete(key);
+  }
+
+  setCompleted(
+    key: string,
+    payloadHash: string,
+    response: ContactSubmissionResponse,
+    nowMs = Date.now()
+  ): void {
+    this.sweep(nowMs);
+    this.completed.set(key, {
+      expiresAtMs: nowMs + this.ttlMs,
+      payloadHash,
+      response,
+    });
   }
 }
 
 export function hashClientIp(ip: string): string {
   return crypto.createHash('sha256').update(ip || 'unknown').digest('hex').slice(0, 24);
+}
+
+export function hashNormalizedEmail(email: string): string {
+  return crypto
+    .createHash('sha256')
+    .update(email.trim().toLowerCase())
+    .digest('hex')
+    .slice(0, 24);
+}
+
+/**
+ * Strip CR/LF and ASCII control characters from single-line email headers/subjects.
+ */
+export function sanitizeHeaderText(value: string, maxLength = 120): string {
+  return value.replace(/[\r\n\x00-\x1f\x7f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLength);
+}
+
+/**
+ * Redact emails, connection URIs, and bearer tokens before emitting internal server logs.
+ */
+export function sanitizeServerLogDetail(detail: string, maxLength = 160): string {
+  return detail
+    .replace(/postgres(?:ql)?:\/\/[^\s'"]+/gi, '[redacted-db-uri]')
+    .replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, 'Bearer [redacted]')
+    .replace(/[^\s@<>'"]+@[^\s@<>'"]+\.[^\s@<>'"]+/g, '[redacted-email]')
+    .replace(/[\r\n\x00-\x1f\x7f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLength);
+}
+
+/**
+ * Parse and bound an integer environment variable; prevents NaN or out-of-range settings.
+ */
+export function parseIntEnv(
+  raw: string | undefined,
+  fallback: number,
+  bounds: { min: number; max: number }
+): number {
+  if (raw === undefined || raw.trim() === '') return fallback;
+  if (!/^\d+$/.test(raw.trim())) return fallback;
+  const parsed = Number.parseInt(raw.trim(), 10);
+  if (!Number.isSafeInteger(parsed) || parsed < bounds.min || parsed > bounds.max) {
+    return fallback;
+  }
+  return parsed;
+}
+
+/**
+ * Validate a configured APP_URL value (scheme + host + optional port, no path/query).
+ */
+export function normalizeConfiguredAppUrl(raw: string | undefined): string {
+  const cleaned = (raw ?? '').trim().replace(/\/+$/, '');
+  if (!cleaned) return '';
+  try {
+    const parsed = new URL(cleaned);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
+    if (parsed.pathname !== '/' && parsed.pathname !== '') return '';
+    if (parsed.search || parsed.hash || parsed.username || parsed.password) return '';
+    return parsed.origin;
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Resolve the canonical site origin for link-preview metadata tags.
+ * In production, strictly relies on a configured APP_URL (never reflects untrusted Host headers).
+ */
+export function resolveSiteOrigin(params: {
+  appUrl?: string;
+  isProduction: boolean;
+  protocol?: string;
+  host?: string;
+}): string {
+  const configured = normalizeConfiguredAppUrl(params.appUrl);
+  if (configured) return configured;
+  if (params.isProduction) return '';
+
+  const host = (params.host ?? '').trim();
+  const proto = params.protocol === 'https' ? 'https' : 'http';
+  if (/^(localhost|127\.0\.0\.1|[a-z0-9.-]+)(:\d{1,5})?$/i.test(host)) {
+    return `${proto}://${host}`;
+  }
+  return '';
+}
+
+/**
+ * Validate Origin header on state-changing API requests (e.g. POST /api/contact).
+ * Non-browser clients without an Origin header are permitted (still validated & rate-limited).
+ */
+export function isAllowedRequestOrigin(params: {
+  origin?: string;
+  appUrl?: string;
+  corsAllowedOrigin?: string;
+  requestHost?: string;
+  isProduction: boolean;
+}): boolean {
+  const origin = (params.origin ?? '').trim();
+  if (!origin) return true;
+
+  const allowedOrigins = new Set<string>();
+  const appOrigin = normalizeConfiguredAppUrl(params.appUrl);
+  if (appOrigin) allowedOrigins.add(appOrigin);
+
+  const corsOrigin = normalizeConfiguredAppUrl(params.corsAllowedOrigin);
+  if (corsOrigin) allowedOrigins.add(corsOrigin);
+
+  if (allowedOrigins.size > 0) {
+    return allowedOrigins.has(origin);
+  }
+
+  // Fallback when neither APP_URL nor CORS_ALLOWED_ORIGIN is set:
+  // allow exact same-host origin only.
+  const host = (params.requestHost ?? '').trim().toLowerCase();
+  if (!host) return !params.isProduction;
+  try {
+    const parsed = new URL(origin);
+    if (params.isProduction && parsed.protocol !== 'https:') return false;
+    return parsed.host.toLowerCase() === host;
+  } catch {
+    return false;
+  }
+}
+
+export function extractBearerToken(authorizationHeader?: string): string | null {
+  if (!authorizationHeader) return null;
+  const match = /^Bearer\s+([A-Za-z0-9\-._~+/]+=*)$/.exec(authorizationHeader.trim());
+  return match ? match[1] : null;
 }
 
 export interface PersistEnquiryInput {
@@ -78,6 +308,12 @@ export interface PersistEnquiryResult {
   error?: string;
 }
 
+export interface UpdateEnquiryEmailStatusInput {
+  enquiryId: string;
+  emailDispatchStatus: 'not_configured' | 'sent' | 'failed';
+  emailProviderId?: string | null;
+}
+
 export interface EmailRelayResult {
   configured: boolean;
   sent: boolean;
@@ -93,6 +329,7 @@ export interface ContactSubmissionResponse {
       | 'ENQUIRY_STORED'
       | 'VALIDATION_ERROR'
       | 'RATE_LIMITED'
+      | 'IDEMPOTENCY_CONFLICT'
       | 'SPAM_REJECTED'
       | 'BACKEND_UNCONFIGURED'
       | 'DATABASE_ERROR';
@@ -102,20 +339,81 @@ export interface ContactSubmissionResponse {
     createdAt?: string;
     emailDispatched: boolean;
     emailStatus: 'not_configured' | 'sent' | 'failed';
+    duplicate?: boolean;
     retryAfterSeconds?: number;
     fieldErrors?: Record<string, string>;
   };
 }
 
+function isValidSupabaseHttpUrl(raw: string): boolean {
+  const cleaned = raw.trim();
+  if (!cleaned || cleaned.includes('YOUR_PROJECT_REF')) return false;
+  try {
+    const parsed = new URL(cleaned);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    if (parsed.username || parsed.password || parsed.search || parsed.hash) return false;
+    if (parsed.pathname !== '/' && parsed.pathname !== '') return false;
+    return Boolean(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Reads the unverified JWT `role` claim strictly as a misconfiguration guard
+ * (e.g. preventing an anon key from being accidentally placed in SUPABASE_SERVICE_ROLE_KEY).
+ * NEVER used for authentication or authorization.
+ */
+function peekJwtRoleClaim(token: string): string | null {
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+    const payload = JSON.parse(Buffer.from(padded, 'base64').toString('utf8')) as { role?: unknown };
+    return typeof payload.role === 'string' ? payload.role : null;
+  } catch {
+    return null;
+  }
+}
+
+export function isPublicSupabaseConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+  const publicUrl = (env.VITE_SUPABASE_URL || env.SUPABASE_URL || '').trim();
+  const publicAnon = (env.VITE_SUPABASE_ANON_KEY || '').trim();
+  if (!isValidSupabaseHttpUrl(publicUrl)) return false;
+  if (publicAnon.length < 12 || publicAnon.includes('YOUR_SUPABASE_ANON_KEY')) return false;
+  // Reject accidentally supplying a service-role credential as the public anon key.
+  if (publicAnon.startsWith('sb_secret_')) return false;
+  const claimedRole = peekJwtRoleClaim(publicAnon);
+  if (claimedRole === 'service_role') return false;
+  return true;
+}
+
+/**
+ * Strictly requires explicit server-side SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.
+ * Never falls back to public VITE_ variables and rejects anon/publishable credentials.
+ */
 export function isServerSupabaseConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
-  const url = (env.SUPABASE_URL || env.VITE_SUPABASE_URL || '').trim();
+  const url = (env.SUPABASE_URL || '').trim();
   const serviceKey = (env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-  return (
-    Boolean(url.startsWith('https://') || url.startsWith('http://')) &&
-    !url.includes('YOUR_PROJECT_REF') &&
-    serviceKey.length >= 20 &&
-    !serviceKey.includes('YOUR_SERVER_ONLY')
-  );
+  const publicAnon = (env.VITE_SUPABASE_ANON_KEY || '').trim();
+
+  if (!isValidSupabaseHttpUrl(url)) return false;
+  if (serviceKey.length < 20) return false;
+  if (
+    serviceKey.includes('YOUR_SERVER_ONLY') ||
+    serviceKey.includes('YOUR_SUPABASE_ANON_KEY') ||
+    serviceKey.includes('YOUR_SERVICE_ROLE')
+  ) {
+    return false;
+  }
+  if (publicAnon && serviceKey === publicAnon) return false;
+  if (serviceKey.startsWith('sb_publishable_')) return false;
+
+  const claimedRole = peekJwtRoleClaim(serviceKey);
+  if (claimedRole === 'anon' || claimedRole === 'authenticated') return false;
+
+  return true;
 }
 
 export function isEmailRelayConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -124,55 +422,200 @@ export function isEmailRelayConfigured(env: NodeJS.ProcessEnv = process.env): bo
   return resendKey.length >= 10 && !resendKey.includes('YOUR_RESEND') && notifyEmail.includes('@');
 }
 
+// Reuse a singleton server-side Supabase client per URL/key tuple instead of allocating per request.
+let cachedServiceClient: { cacheKey: string; client: SupabaseClient } | null = null;
+
+function getServerServiceSupabaseClient(env: NodeJS.ProcessEnv = process.env): SupabaseClient | null {
+  if (!isServerSupabaseConfigured(env)) return null;
+  const url = (env.SUPABASE_URL || '').trim();
+  const serviceKey = (env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const cacheKey = `${url}::${crypto.createHash('sha256').update(serviceKey).digest('hex').slice(0, 12)}`;
+  if (!cachedServiceClient || cachedServiceClient.cacheKey !== cacheKey) {
+    cachedServiceClient = {
+      cacheKey,
+      client: createClient(url, serviceKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+      }),
+    };
+  }
+  return cachedServiceClient.client;
+}
+
+async function withServerTimeout<T>(promise: PromiseLike<T>, timeoutMs: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      Promise.resolve(promise),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${label} timed out after ${timeoutMs}ms`)), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+export type OwnerVerificationResult =
+  | { authorized: true; userId: string; email: string }
+  | {
+      authorized: false;
+      reason: 'unconfigured' | 'unauthenticated' | 'unauthorized' | 'unavailable';
+    };
+
+/**
+ * Verifies a Bearer JWT against Supabase Auth and confirms EXACTLY ONE active
+ * `role = 'owner'` row matching the authenticated user's `user_id` in public.admin_users.
+ * Uses ONLY the public anon key + caller's JWT so PostgreSQL RLS enforces access directly.
+ * Allocates a fresh client per request to prevent cross-request Authorization header bleed.
+ */
+export async function verifyOwnerBearerToken(
+  token: string,
+  env: NodeJS.ProcessEnv = process.env
+): Promise<OwnerVerificationResult> {
+  if (!isPublicSupabaseConfigured(env)) {
+    return { authorized: false, reason: 'unconfigured' };
+  }
+  const url = (env.VITE_SUPABASE_URL || env.SUPABASE_URL || '').trim();
+  const anonKey = (env.VITE_SUPABASE_ANON_KEY || '').trim();
+  if (!url || !anonKey) {
+    return { authorized: false, reason: 'unconfigured' };
+  }
+
+  try {
+    const userClient = createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
+
+    const userRes = await withServerTimeout(userClient.auth.getUser(token), 5000, 'auth_get_user');
+    if (userRes.error) {
+      const errStatus = (userRes.error as { status?: number }).status;
+      if (typeof errStatus === 'number' && errStatus >= 500) {
+        return { authorized: false, reason: 'unavailable' };
+      }
+      return { authorized: false, reason: 'unauthenticated' };
+    }
+    const authUserId = userRes.data?.user?.id;
+    if (!authUserId) {
+      return { authorized: false, reason: 'unauthenticated' };
+    }
+
+    const rowRes = await withServerTimeout(
+      userClient
+        .from('admin_users')
+        .select('user_id, email, role, active')
+        .eq('user_id', authUserId)
+        .eq('active', true)
+        .eq('role', 'owner')
+        .limit(2),
+      5000,
+      'admin_users_verify'
+    );
+
+    if (rowRes.error) {
+      return { authorized: false, reason: 'unavailable' };
+    }
+
+    const rows = Array.isArray(rowRes.data) ? rowRes.data : [];
+    if (rows.length !== 1) {
+      return { authorized: false, reason: 'unauthorized' };
+    }
+
+    const row = rows[0] as { user_id?: unknown; email?: unknown; role?: unknown; active?: unknown };
+    if (row.user_id !== authUserId || row.active !== true || row.role !== 'owner') {
+      return { authorized: false, reason: 'unauthorized' };
+    }
+
+    return {
+      authorized: true,
+      userId: String(row.user_id),
+      email: String(row.email ?? ''),
+    };
+  } catch {
+    return { authorized: false, reason: 'unavailable' };
+  }
+}
+
 export async function persistEnquiryToSupabase(
   input: PersistEnquiryInput,
   env: NodeJS.ProcessEnv = process.env
 ): Promise<PersistEnquiryResult> {
-  if (!isServerSupabaseConfigured(env)) {
+  const adminClient = getServerServiceSupabaseClient(env);
+  if (!adminClient) {
     return {
       configured: false,
       persisted: false,
-      error: 'Server-side Supabase credentials (SUPABASE_SERVICE_ROLE_KEY) are not configured.',
+      error: 'Server-side Supabase credentials are not configured.',
     };
   }
 
-  const url = (env.SUPABASE_URL || env.VITE_SUPABASE_URL || '').trim();
-  const serviceKey = (env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
-  const adminClient = createClient(url, serviceKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  try {
+    const { data, error } = await withServerTimeout(
+      adminClient
+        .from('cms_contact_enquiries')
+        .insert({
+          sender_name: input.senderName,
+          sender_email: input.senderEmail,
+          topic: input.topic,
+          message: input.message,
+          status: 'new',
+          spam_score: input.spamScore,
+          ip_hash: input.ipHash,
+          user_agent: sanitizeHeaderText(input.userAgent, 240),
+          email_dispatch_status: input.emailDispatchStatus,
+          email_provider_id: input.emailProviderId ?? null,
+        })
+        .select('id, created_at')
+        .single(),
+      8000,
+      'persist_contact_enquiry'
+    );
 
-  const { data, error } = await adminClient
-    .from('cms_contact_enquiries')
-    .insert({
-      sender_name: input.senderName,
-      sender_email: input.senderEmail,
-      topic: input.topic,
-      message: input.message,
-      status: 'new',
-      spam_score: input.spamScore,
-      ip_hash: input.ipHash,
-      user_agent: input.userAgent.slice(0, 240),
-      email_dispatch_status: input.emailDispatchStatus,
-      email_provider_id: input.emailProviderId ?? null,
-    })
-    .select('id, created_at')
-    .single();
+    if (error || !data) {
+      return {
+        configured: true,
+        persisted: false,
+        error: error?.message ?? 'Database insert failed.',
+      };
+    }
 
-  if (error || !data) {
+    return {
+      configured: true,
+      persisted: true,
+      enquiryId: String(data.id),
+      createdAt: String(data.created_at),
+    };
+  } catch (err) {
     return {
       configured: true,
       persisted: false,
-      error: error?.message ?? 'Database insert failed.',
+      error: err instanceof Error ? err.message : 'Database insert timed out.',
     };
   }
+}
 
-  return {
-    configured: true,
-    persisted: true,
-    enquiryId: String(data.id),
-    createdAt: String(data.created_at),
-  };
+export async function updateEnquiryEmailDispatchStatus(
+  input: UpdateEnquiryEmailStatusInput,
+  env: NodeJS.ProcessEnv = process.env
+): Promise<boolean> {
+  const adminClient = getServerServiceSupabaseClient(env);
+  if (!adminClient) return false;
+  try {
+    const { error } = await withServerTimeout(
+      adminClient
+        .from('cms_contact_enquiries')
+        .update({
+          email_dispatch_status: input.emailDispatchStatus,
+          email_provider_id: input.emailProviderId ?? null,
+        })
+        .eq('id', input.enquiryId),
+      6000,
+      'update_enquiry_email_status'
+    );
+    return !error;
+  } catch {
+    return false;
+  }
 }
 
 export async function dispatchEnquiryEmailViaResend(
@@ -192,9 +635,13 @@ export async function dispatchEnquiryEmailViaResend(
   const toEmail = (env.CONTACT_NOTIFY_EMAIL || '').trim();
   const fromEmail = (env.CONTACT_FROM_EMAIL || 'JEYCYN OS <onboarding@resend.dev>').trim();
 
+  const safeTopic = sanitizeHeaderText(input.topic, 100);
+  const safeName = sanitizeHeaderText(input.senderName, 140);
+  const safeReplyTo = sanitizeHeaderText(input.senderEmail, 200);
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       signal: controller.signal,
@@ -205,19 +652,17 @@ export async function dispatchEnquiryEmailViaResend(
       body: JSON.stringify({
         from: fromEmail,
         to: [toEmail],
-        reply_to: input.senderEmail,
-        subject: `[JEYCYN OS · ${input.topic}] Enquiry from ${input.senderName}`,
-        text: `From: ${input.senderName} <${input.senderEmail}>\nTopic: ${input.topic}\n\n${input.message}`,
+        reply_to: safeReplyTo,
+        subject: `[JEYCYN OS · ${safeTopic}] Enquiry from ${safeName}`,
+        text: `From: ${safeName} <${safeReplyTo}>\nTopic: ${safeTopic}\n\n${input.message}`,
       }),
     });
-    clearTimeout(timer);
 
     if (!res.ok) {
-      const errText = await res.text().catch(() => '');
       return {
         configured: true,
         sent: false,
-        error: `Email provider rejected request (${res.status}): ${errText.slice(0, 120)}`,
+        error: `Email provider rejected request (HTTP ${res.status}).`,
       };
     }
 
@@ -233,6 +678,8 @@ export async function dispatchEnquiryEmailViaResend(
       sent: false,
       error: err instanceof Error ? err.message : 'Email relay timeout or network failure.',
     };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -257,13 +704,19 @@ export async function handleContactEnquirySubmission(params: {
   userAgent?: string;
   nowMs?: number;
   rateLimiter: SlidingWindowRateLimiter;
+  emailRateLimiter?: SlidingWindowRateLimiter;
+  globalEmailRateLimiter?: SlidingWindowRateLimiter;
+  idempotencyCache?: ContactIdempotencyCache;
+  emailStatusRetryDelayMs?: number;
   persistFn?: (input: PersistEnquiryInput) => Promise<PersistEnquiryResult>;
+  updateEmailStatusFn?: (input: UpdateEnquiryEmailStatusInput) => Promise<boolean>;
   emailFn?: (input: {
     senderName: string;
     senderEmail: string;
     topic: string;
     message: string;
   }) => Promise<EmailRelayResult>;
+  onInternalError?: (event: string, detail: string) => void;
 }): Promise<ContactSubmissionResponse> {
   const nowMs = params.nowMs ?? Date.now();
   const ipHash = hashClientIp(params.ip);
@@ -291,8 +744,10 @@ export async function handleContactEnquirySubmission(params: {
   }
 
   const data = parsed.data;
+  const emailHash = hashNormalizedEmail(data.senderEmail);
+  const compositeEmailKey = `${ipHash}::${emailHash}`;
 
-  // 2. Honeypot trap & inhuman submission velocity check
+  // 2. Honeypot trap & submission velocity check
   if (data.website && data.website.trim().length > 0) {
     return {
       httpStatus: 400,
@@ -307,35 +762,101 @@ export async function handleContactEnquirySubmission(params: {
     };
   }
 
-  if (typeof data.formLoadedAtMs === 'number' && nowMs - data.formLoadedAtMs < 1200) {
-    return {
-      httpStatus: 400,
-      body: {
-        ok: false,
-        code: 'SPAM_REJECTED',
-        message: 'Submission arrived too quickly. Please review your message and try again.',
-        persisted: false,
-        emailDispatched: false,
-        emailStatus: 'not_configured',
-      },
-    };
+  if (typeof data.formLoadedAtMs === 'number') {
+    const elapsedMs = nowMs - data.formLoadedAtMs;
+    if (elapsedMs < -60_000) {
+      return {
+        httpStatus: 400,
+        body: {
+          ok: false,
+          code: 'SPAM_REJECTED',
+          message: 'Invalid submission timestamp. Please refresh and try again.',
+          persisted: false,
+          emailDispatched: false,
+          emailStatus: 'not_configured',
+        },
+      };
+    }
+    if (elapsedMs < 1200) {
+      return {
+        httpStatus: 400,
+        body: {
+          ok: false,
+          code: 'SPAM_REJECTED',
+          message: 'Submission arrived too quickly. Please review your message and try again.',
+          persisted: false,
+          emailDispatched: false,
+          emailStatus: 'not_configured',
+        },
+      };
+    }
   }
 
-  // 3. Sliding-window per-IP rate limiting
-  const limit = params.rateLimiter.check(ipHash, nowMs);
-  if (!limit.allowed) {
-    return {
-      httpStatus: 429,
-      body: {
-        ok: false,
-        code: 'RATE_LIMITED',
-        message: `Too many enquiries submitted recently. Please wait ${limit.retryAfterSeconds}s before trying again.`,
-        persisted: false,
-        emailDispatched: false,
-        emailStatus: 'not_configured',
-        retryAfterSeconds: limit.retryAfterSeconds,
-      },
-    };
+  // 3. Idempotency check bound to normalized payload fingerprint.
+  //    Reusing the same idempotencyKey with a different payload returns HTTP 409.
+  const payloadHash = crypto
+    .createHash('sha256')
+    .update(
+      JSON.stringify({
+        ipHash,
+        senderName: data.senderName.trim(),
+        emailHash,
+        topic: sanitizeHeaderText(data.topic, 100),
+        message: data.message.trim(),
+      })
+    )
+    .digest('hex')
+    .slice(0, 32);
+
+  const idempotencyKey =
+    params.idempotencyCache && data.idempotencyKey
+      ? `key:${crypto.createHash('sha256').update(data.idempotencyKey).digest('hex').slice(0, 32)}`
+      : params.idempotencyCache
+        ? `fp:${payloadHash}`
+        : undefined;
+
+  if (params.idempotencyCache && idempotencyKey) {
+    const existing = params.idempotencyCache.getCompleted(idempotencyKey, payloadHash, nowMs);
+    if (existing?.status === 'conflict') {
+      return {
+        httpStatus: 409,
+        body: {
+          ok: false,
+          code: 'IDEMPOTENCY_CONFLICT',
+          message: 'This submission key was already used for a different enquiry. Please try again.',
+          persisted: false,
+          emailDispatched: false,
+          emailStatus: 'not_configured',
+        },
+      };
+    }
+    if (existing?.status === 'hit') {
+      return {
+        httpStatus: existing.response.httpStatus,
+        body: { ...existing.response.body, duplicate: true },
+      };
+    }
+    const inflight = params.idempotencyCache.getInFlight(idempotencyKey, payloadHash);
+    if (inflight?.status === 'conflict') {
+      return {
+        httpStatus: 409,
+        body: {
+          ok: false,
+          code: 'IDEMPOTENCY_CONFLICT',
+          message: 'This submission key is already in use for a different enquiry. Please try again.',
+          persisted: false,
+          emailDispatched: false,
+          emailStatus: 'not_configured',
+        },
+      };
+    }
+    if (inflight?.status === 'hit') {
+      const resolved = await inflight.promise;
+      return {
+        httpStatus: resolved.httpStatus,
+        body: { ...resolved.body, duplicate: true },
+      };
+    }
   }
 
   const spamScore = computeHeuristicSpamScore({
@@ -357,78 +878,217 @@ export async function handleContactEnquirySubmission(params: {
     };
   }
 
+  // 4. Sliding-window rate limiting:
+  //    - per-IP limit (5 / 15m in server.ts)
+  //    - composite IP+email limit (prevents single IP flooding one address, and prevents rotating-IP
+  //      attackers from locking out a legitimate visitor's email address after 3 requests)
+  //    - optional high-ceiling global per-email limit (15 / 15m in server.ts)
+  const consumedSlots: Array<{ limiter: SlidingWindowRateLimiter; key: string; ts?: number }> = [];
+  const releaseAllSlots = () => {
+    for (const slot of consumedSlots) {
+      slot.limiter.release(slot.key, slot.ts);
+    }
+  };
+
+  const ipLimit = params.rateLimiter.check(ipHash, nowMs);
+  if (!ipLimit.allowed) {
+    return {
+      httpStatus: 429,
+      body: {
+        ok: false,
+        code: 'RATE_LIMITED',
+        message: `Too many enquiries submitted recently. Please wait ${ipLimit.retryAfterSeconds}s before trying again.`,
+        persisted: false,
+        emailDispatched: false,
+        emailStatus: 'not_configured',
+        retryAfterSeconds: ipLimit.retryAfterSeconds,
+      },
+    };
+  }
+  consumedSlots.push({ limiter: params.rateLimiter, key: ipHash, ts: ipLimit.slotTimestamp });
+
+  if (params.emailRateLimiter) {
+    const emailLimit = params.emailRateLimiter.check(compositeEmailKey, nowMs);
+    if (!emailLimit.allowed) {
+      releaseAllSlots();
+      return {
+        httpStatus: 429,
+        body: {
+          ok: false,
+          code: 'RATE_LIMITED',
+          message: `Too many enquiries submitted for this email recently. Please wait ${emailLimit.retryAfterSeconds}s before trying again.`,
+          persisted: false,
+          emailDispatched: false,
+          emailStatus: 'not_configured',
+          retryAfterSeconds: emailLimit.retryAfterSeconds,
+        },
+      };
+    }
+    consumedSlots.push({
+      limiter: params.emailRateLimiter,
+      key: compositeEmailKey,
+      ts: emailLimit.slotTimestamp,
+    });
+  }
+
+  if (params.globalEmailRateLimiter) {
+    const globalLimit = params.globalEmailRateLimiter.check(emailHash, nowMs);
+    if (!globalLimit.allowed) {
+      releaseAllSlots();
+      return {
+        httpStatus: 429,
+        body: {
+          ok: false,
+          code: 'RATE_LIMITED',
+          message: `Too many enquiries submitted for this email recently. Please wait ${globalLimit.retryAfterSeconds}s before trying again.`,
+          persisted: false,
+          emailDispatched: false,
+          emailStatus: 'not_configured',
+          retryAfterSeconds: globalLimit.retryAfterSeconds,
+        },
+      };
+    }
+    consumedSlots.push({
+      limiter: params.globalEmailRateLimiter,
+      key: emailHash,
+      ts: globalLimit.slotTimestamp,
+    });
+  }
+
   const persistFn = params.persistFn ?? persistEnquiryToSupabase;
   const emailFn = params.emailFn ?? dispatchEnquiryEmailViaResend;
+  const updateEmailStatusFn = params.updateEmailStatusFn ?? updateEnquiryEmailDispatchStatus;
+  const retryDelayMs = params.emailStatusRetryDelayMs ?? 150;
 
-  // 4. Optional server-side email relay (never fakes confirmation if unconfigured or rejected)
-  const emailResult = await emailFn({
-    senderName: data.senderName,
-    senderEmail: data.senderEmail,
-    topic: data.topic,
-    message: data.message,
-  });
+  const execute = async (): Promise<ContactSubmissionResponse> => {
+    // 5. Persist FIRST so an unconfigured or failing database never triggers outbound email or duplicates
+    const dbResult = await persistFn({
+      senderName: data.senderName,
+      senderEmail: data.senderEmail,
+      topic: sanitizeHeaderText(data.topic, 100),
+      message: data.message,
+      spamScore,
+      ipHash,
+      userAgent: params.userAgent ?? '',
+      emailDispatchStatus: 'not_configured',
+      emailProviderId: null,
+    });
 
-  const emailStatus: 'not_configured' | 'sent' | 'failed' = !emailResult.configured
-    ? 'not_configured'
-    : emailResult.sent
-      ? 'sent'
-      : 'failed';
+    if (!dbResult.configured) {
+      releaseAllSlots();
+      return {
+        httpStatus: 503,
+        body: {
+          ok: false,
+          code: 'BACKEND_UNCONFIGURED',
+          message:
+            'Backend database persistence is not configured in this environment. Use direct email or mailto draft below.',
+          persisted: false,
+          emailDispatched: false,
+          emailStatus: 'not_configured',
+        },
+      };
+    }
 
-  // 5. Persist enquiry record to Supabase PostgreSQL
-  const dbResult = await persistFn({
-    senderName: data.senderName,
-    senderEmail: data.senderEmail,
-    topic: data.topic,
-    message: data.message,
-    spamScore,
-    ipHash,
-    userAgent: params.userAgent ?? '',
-    emailDispatchStatus: emailStatus,
-    emailProviderId: emailResult.providerId ?? null,
-  });
+    if (!dbResult.persisted) {
+      releaseAllSlots();
+      if (dbResult.error) {
+        params.onInternalError?.('contact_persist_failed', sanitizeServerLogDetail(dbResult.error));
+      }
+      return {
+        httpStatus: 502,
+        body: {
+          ok: false,
+          code: 'DATABASE_ERROR',
+          message:
+            'Unable to save your enquiry right now. Please try again later or use direct email below.',
+          persisted: false,
+          emailDispatched: false,
+          emailStatus: 'not_configured',
+        },
+      };
+    }
 
-  if (!dbResult.configured) {
+    // 6. Only after confirmed persistence, dispatch optional email notification and record its status
+    const emailResult = await emailFn({
+      senderName: data.senderName,
+      senderEmail: data.senderEmail,
+      topic: data.topic,
+      message: data.message,
+    });
+
+    const emailStatus: 'not_configured' | 'sent' | 'failed' = !emailResult.configured
+      ? 'not_configured'
+      : emailResult.sent
+        ? 'sent'
+        : 'failed';
+
+    if (emailResult.configured && !emailResult.sent && emailResult.error) {
+      params.onInternalError?.(
+        'contact_email_dispatch_failed',
+        sanitizeServerLogDetail(emailResult.error)
+      );
+    }
+
+    if (dbResult.enquiryId && emailResult.configured) {
+      const updateInput: UpdateEnquiryEmailStatusInput = {
+        enquiryId: dbResult.enquiryId,
+        emailDispatchStatus: emailStatus,
+        emailProviderId: emailResult.providerId ?? null,
+      };
+      let updated = await updateEmailStatusFn(updateInput);
+      if (!updated) {
+        if (retryDelayMs > 0) {
+          await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+        }
+        updated = await updateEmailStatusFn(updateInput);
+      }
+      if (!updated) {
+        params.onInternalError?.(
+          'contact_email_status_update_failed',
+          `Status update failed after retry for enquiry ${dbResult.enquiryId}`
+        );
+      }
+    }
+
     return {
-      httpStatus: 503,
+      httpStatus: 201,
       body: {
-        ok: false,
-        code: 'BACKEND_UNCONFIGURED',
-        message:
-          'Backend database persistence is not configured in this environment. Use direct email or mailto draft below.',
-        persisted: false,
+        ok: true,
+        code: 'ENQUIRY_STORED',
+        message: emailResult.sent
+          ? 'Your enquiry was saved to the CMS database and dispatched via email relay.'
+          : 'Your enquiry was saved to the CMS database for review.',
+        persisted: true,
+        enquiryId: dbResult.enquiryId,
+        createdAt: dbResult.createdAt,
         emailDispatched: emailResult.sent,
         emailStatus,
       },
     };
-  }
-
-  if (!dbResult.persisted) {
-    return {
-      httpStatus: 502,
-      body: {
-        ok: false,
-        code: 'DATABASE_ERROR',
-        message: dbResult.error ?? 'Unable to persist enquiry in database.',
-        persisted: false,
-        emailDispatched: emailResult.sent,
-        emailStatus,
-      },
-    };
-  }
-
-  return {
-    httpStatus: 201,
-    body: {
-      ok: true,
-      code: 'ENQUIRY_STORED',
-      message: emailResult.sent
-        ? 'Your enquiry was saved to the CMS database and dispatched via email relay.'
-        : 'Your enquiry was saved to the CMS database for review.',
-      persisted: true,
-      enquiryId: dbResult.enquiryId,
-      createdAt: dbResult.createdAt,
-      emailDispatched: emailResult.sent,
-      emailStatus,
-    },
   };
+
+  if (params.idempotencyCache && idempotencyKey) {
+    const promise = execute();
+    params.idempotencyCache.setInFlight(idempotencyKey, payloadHash, promise);
+    try {
+      const response = await promise;
+      if (response.httpStatus === 201 && response.body.persisted) {
+        params.idempotencyCache.setCompleted(idempotencyKey, payloadHash, response, nowMs);
+      }
+      return response;
+    } catch (err) {
+      releaseAllSlots();
+      throw err;
+    } finally {
+      params.idempotencyCache.clearInFlight(idempotencyKey);
+    }
+  }
+
+  try {
+    return await execute();
+  } catch (err) {
+    releaseAllSlots();
+    throw err;
+  }
 }

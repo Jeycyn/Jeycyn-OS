@@ -23,14 +23,11 @@ export class AppErrorBoundary extends React.Component<
     };
   }
 
-  static getDerivedStateFromError(error: unknown): AppErrorBoundaryState {
-    const message =
-      error instanceof Error
-        ? error.message
-        : 'An unexpected runtime exception occurred inside this application.';
+  static getDerivedStateFromError(_error: unknown): AppErrorBoundaryState {
     return {
       hasError: true,
-      errorMessage: message,
+      errorMessage:
+        'An unexpected error occurred while rendering this application. Please try reloading it.',
     };
   }
 

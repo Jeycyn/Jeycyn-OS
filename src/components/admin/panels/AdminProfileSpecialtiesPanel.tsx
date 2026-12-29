@@ -3,6 +3,7 @@ import { Camera, Loader2, Plus, Save, Trash2 } from 'lucide-react';
 import { saveProfile, saveSpecialty, uploadMediaAsset } from '../../../cms/admin/adminService';
 import { prepareAvatarFile } from '../../../cms/admin/avatarImage';
 import { resolveAvatarAssetIdForSave } from '../../../cms/avatarUtils';
+import { sanitizeMediaSrc } from '../../../cms/validation';
 import { AvatarImage } from '../../shared/AvatarImage';
 import {
   PortfolioContentSnapshot,
@@ -180,7 +181,7 @@ export const AdminProfilePanel: React.FC<AdminProfilePanelProps> = ({ snapshot, 
           <div className="flex gap-3 items-center shrink-0">
             <div className="text-center">
               <AvatarImage
-                src={currentAvatarUrl}
+                src={currentAvatarUrl ? sanitizeMediaSrc(currentAvatarUrl) ?? undefined : undefined}
                 alt="Current profile picture"
                 name={avatarName}
                 className="w-24 h-24 rounded-2xl border border-slate-200 text-3xl"
@@ -189,10 +190,14 @@ export const AdminProfilePanel: React.FC<AdminProfilePanelProps> = ({ snapshot, 
                 {usingCustomAvatar ? 'Current picture' : 'No picture yet'}
               </div>
             </div>
-            {pendingPreview && (
+            {pendingPreview && sanitizeMediaSrc(pendingPreview, { allowBlob: true }) && (
               <div className="text-center">
                 <div className="w-24 h-24 rounded-2xl overflow-hidden border-2 border-[#2563EB]/50 bg-slate-100">
-                  <img src={pendingPreview} alt="New profile picture preview" className="w-full h-full object-cover" />
+                  <img
+                    src={sanitizeMediaSrc(pendingPreview, { allowBlob: true }) ?? undefined}
+                    alt="New profile picture preview"
+                    className="w-full h-full object-cover"
+                  />
                 </div>
                 <div className="text-[10px] text-[#2563EB] mt-1">New (square crop)</div>
               </div>

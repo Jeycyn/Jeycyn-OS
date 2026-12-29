@@ -2,10 +2,16 @@ import { z } from 'zod';
 
 const SAFE_SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+const SAFE_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export function isSafeHttpUrl(value: string): boolean {
+  if (!value || /[\s\x00-\x1f\x7f]/.test(value)) return false;
   try {
     const parsed = new URL(value);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    if (parsed.username || parsed.password) return false;
+    if (!parsed.hostname) return false;
+    return true;
   } catch {
     return false;
   }
@@ -14,9 +20,90 @@ export function isSafeHttpUrl(value: string): boolean {
 export function isSafeChannelHref(value: string): boolean {
   if (value.startsWith('mailto:')) {
     const emailPart = value.slice('mailto:'.length).trim();
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailPart);
+    return SAFE_EMAIL_REGEX.test(emailPart);
   }
   return isSafeHttpUrl(value);
+}
+
+export function sanitizeHttpUrl(value?: string | null): string | undefined {
+  if (!value) return undefined;
+  const trimmed = value.trim();
+  return isSafeHttpUrl(trimmed) ? trimmed : undefined;
+}
+
+export function sanitizeChannelHref(value?: string | null): string | undefined {
+  if (!value) return undefined;
+  const trimmed = value.trim();
+  return isSafeChannelHref(trimmed) ? trimmed : undefined;
+}
+
+/**
+ * Allows https:, http:, and safe single-leading-slash relative paths (blocks protocol-relative //,
+ * backslashes, traversal segments including %2e%2e, control chars, javascript:, vbscript:, and data:).
+ * Optional allowBlob is strictly for local file previews.
+ */
+export function sanitizeMediaSrc(
+  value?: string | null,
+  options?: { allowBlob?: boolean }
+): string | undefined {
+  if (!value) return undefined;
+  const trimmed = value.trim();
+  if (!trimmed || /[\x00-\x1f\x7f]/.test(trimmed)) return undefined;
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    if (trimmed.includes('\\')) return undefined;
+    if (/(?:^|\/)\.\.(?:\/|$|\?|#)/.test(trimmed)) return undefined;
+    try {
+      const decoded = decodeURIComponent(trimmed);
+      if (decoded.includes('\\') || /(?:^|\/)\.\.(?:\/|$|\?|#)/.test(decoded)) {
+        return undefined;
+      }
+    } catch {
+      return undefined;
+    }
+    return trimmed;
+  }
+  if (options?.allowBlob && trimmed.startsWith('blob:')) {
+    return trimmed;
+  }
+  return isSafeHttpUrl(trimmed) ? trimmed : undefined;
+}
+
+export function isValidIsoCalendarDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  return (
+    dt.getUTCFullYear() === year &&
+    dt.getUTCMonth() === month - 1 &&
+    dt.getUTCDate() === day
+  );
+}
+
+const optionalIsoDateSchema = z
+  .string()
+  .trim()
+  .optional()
+  .refine((val) => !val || isValidIsoCalendarDate(val), {
+    message: 'Date must be a valid YYYY-MM-DD calendar date.',
+  });
+
+export function sanitizeMailtoHref(
+  email?: string | null,
+  params?: { subject?: string; body?: string }
+): string | undefined {
+  if (!email) return undefined;
+  const trimmed = email.trim();
+  if (!SAFE_EMAIL_REGEX.test(trimmed)) return undefined;
+  const base = `mailto:${trimmed}`;
+  if (!params?.subject && !params?.body) return base;
+  const qs = new URLSearchParams();
+  if (params.subject) qs.set('subject', params.subject);
+  if (params.body) qs.set('body', params.body);
+  return `${base}?${qs.toString()}`;
 }
 
 export function normalizeSlug(raw: string): string {
@@ -58,18 +145,18 @@ export const profileSchema = z.object({
   biography: z.string().trim().max(12000).optional(),
   avatarAssetId: z.string().trim().optional().default(''),
   locationLabel: z.string().trim().max(140).optional(),
-  professionalLinks: z.array(professionalLinkSchema).default([]),
-  mediaAssetIds: z.array(z.string().trim().min(1)).default([]),
+  professionalLinks: z.array(professionalLinkSchema).max(25).default([]),
+  mediaAssetIds: z.array(z.string().trim().min(1).max(120)).max(50).default([]),
 });
 
 export const specialtySchema = z.object({
-  id: z.string().trim().min(1),
-  appId: z.string().trim().min(1),
+  id: z.string().trim().min(1).max(120),
+  appId: z.string().trim().min(1).max(80),
   slug: z.string().trim().regex(SAFE_SLUG_REGEX, 'Slug must be lowercase kebab-case.'),
   title: z.string().trim().min(2, 'Title is required').max(140),
   summary: z.string().trim().min(5, 'Description is required').max(600),
-  focusAreas: z.array(z.string().trim().min(1).max(100)).default([]),
-  categories: z.array(z.string().trim().min(1).max(100)).default([]),
+  focusAreas: z.array(z.string().trim().min(1).max(100)).max(30).default([]),
+  categories: z.array(z.string().trim().min(1).max(100)).max(30).default([]),
   order: z.number().int().min(0).max(999),
   published: z.boolean(),
 });
@@ -88,8 +175,8 @@ export const projectSchema = z.object({
   status: z.enum(['draft', 'published', 'archived']),
   featured: z.boolean().default(false),
   coverAssetId: z.string().trim().optional(),
-  galleryAssetIds: z.array(z.string().trim().min(1)).default([]),
-  technologies: z.array(z.string().trim().min(1).max(80)).default([]),
+  galleryAssetIds: z.array(z.string().trim().min(1).max(120)).max(50).default([]),
+  technologies: z.array(z.string().trim().min(1).max(80)).max(40).default([]),
   repositoryUrl: optionalSafeUrlSchema,
   liveUrl: optionalSafeUrlSchema,
   demoUrl: optionalSafeUrlSchema,
@@ -101,8 +188,8 @@ export const projectDocumentationSchema = z.object({
   projectId: z.string().trim().min(1, 'Associated project is required'),
   overview: z.string().trim().max(15000).default(''),
   problem: z.string().trim().max(15000).optional(),
-  objectives: z.array(z.string().trim().min(1).max(500)).default([]),
-  technologies: z.array(z.string().trim().min(1).max(80)).default([]),
+  objectives: z.array(z.string().trim().min(1).max(500)).max(40).default([]),
+  technologies: z.array(z.string().trim().min(1).max(80)).max(40).default([]),
   architecture: z.string().trim().max(20000).optional(),
   architectureNotes: z.string().trim().max(20000).default(''),
   implementation: z.string().trim().max(25000).optional(),
@@ -112,72 +199,85 @@ export const projectDocumentationSchema = z.object({
   diagrams: z
     .array(
       z.object({
-        id: z.string().trim().min(1),
+        id: z.string().trim().min(1).max(120),
         title: z.string().trim().min(1).max(200),
         url: safeHttpUrlSchema,
         caption: z.string().trim().max(400).optional(),
       })
     )
+    .max(30)
     .default([]),
   references: z
     .array(
       z.object({
-        id: z.string().trim().min(1),
+        id: z.string().trim().min(1).max(120),
         label: z.string().trim().min(1).max(200),
         url: safeHttpUrlSchema,
       })
     )
+    .max(50)
     .default([]),
   codeHighlights: z
     .array(
       z.object({
-        id: z.string().trim().min(1),
+        id: z.string().trim().min(1).max(120),
         title: z.string().trim().min(1).max(200),
         language: z.string().trim().min(1).max(40),
         snippet: z.string().min(1).max(20000),
         caption: z.string().trim().max(400).optional(),
       })
     )
+    .max(30)
     .default([]),
   hardwareComponents: z
     .array(
       z.object({
-        id: z.string().trim().min(1),
+        id: z.string().trim().min(1).max(120),
         name: z.string().trim().min(1).max(160),
         specification: z.string().trim().min(1).max(240),
         role: z.string().trim().max(240).optional(),
       })
     )
+    .max(50)
     .default([]),
   sections: z
     .array(
       z.object({
-        id: z.string().trim().min(1),
+        id: z.string().trim().min(1).max(120),
         heading: z.string().trim().min(1).max(200),
         bodyMarkdown: z.string().trim().min(1).max(25000),
         order: z.number().int().min(0).max(999),
       })
     )
+    .max(40)
     .default([]),
-  mediaAssetIds: z.array(z.string().trim().min(1)).default([]),
-  galleryAssetIds: z.array(z.string().trim().min(1)).default([]),
+  mediaAssetIds: z.array(z.string().trim().min(1).max(120)).max(50).default([]),
+  galleryAssetIds: z.array(z.string().trim().min(1).max(120)).max(50).default([]),
   repositoryUrl: optionalSafeUrlSchema,
   demoUrl: optionalSafeUrlSchema,
 });
 
-export const experienceSchema = z.object({
-  id: z.string().trim().min(1),
-  role: z.string().trim().min(2, 'Role is required').max(180),
-  organization: z.string().trim().min(2, 'Organization is required').max(180),
-  periodLabel: z.string().trim().min(2, 'Period label is required').max(120),
-  startDate: z.string().trim().optional(),
-  endDate: z.string().trim().optional(),
-  isCurrent: z.boolean().default(false),
-  summary: z.string().trim().min(5, 'Description is required').max(3000),
-  highlights: z.array(z.string().trim().min(1).max(400)).default([]),
-  order: z.number().int().min(0).max(999),
-  published: z.boolean(),
-});
+export const experienceSchema = z
+  .object({
+    id: z.string().trim().min(1).max(120),
+    role: z.string().trim().min(2, 'Role is required').max(180),
+    organization: z.string().trim().min(2, 'Organization is required').max(180),
+    periodLabel: z.string().trim().min(2, 'Period label is required').max(120),
+    startDate: optionalIsoDateSchema,
+    endDate: optionalIsoDateSchema,
+    isCurrent: z.boolean().default(false),
+    summary: z.string().trim().min(5, 'Description is required').max(3000),
+    highlights: z.array(z.string().trim().min(1).max(400)).max(30).default([]),
+    order: z.number().int().min(0).max(999),
+    published: z.boolean(),
+  })
+  .refine(
+    (exp) => exp.isCurrent || !exp.startDate || !exp.endDate || exp.startDate <= exp.endDate,
+    {
+      message: 'End date must be on or after start date.',
+      path: ['endDate'],
+    }
+  );
 
 export const achievementSchema = z.object({
   id: z.string().trim().min(1),
@@ -208,32 +308,34 @@ export const communityActivitySchema = z.object({
   summary: z.string().trim().min(10, 'Description is required').max(3000),
   impactNotes: z.string().trim().max(6000).optional(),
   participantsOrReach: z.string().trim().max(200).optional(),
-  mediaAssetIds: z.array(z.string().trim().min(1)).default([]),
+  mediaAssetIds: z.array(z.string().trim().min(1).max(120)).max(50).default([]),
   externalUrl: optionalSafeUrlSchema,
   status: z.enum(['draft', 'published', 'archived']).default('draft'),
   published: z.boolean(),
 });
 
 export const contactInformationSchema = z.object({
-  id: z.string().trim().min(1),
-  primaryEmail: z.string().trim().email('Primary email must be valid.'),
-  inquiryTopics: z.array(z.string().trim().min(1).max(80)).min(1),
+  id: z.string().trim().min(1).max(120),
+  primaryEmail: z.string().trim().email('Primary email must be valid.').max(200),
+  inquiryTopics: z.array(z.string().trim().min(1).max(80)).min(1).max(25),
   availabilityNote: z.string().trim().min(4).max(1000),
-  channels: z.array(
-    z.object({
-      id: z.string().trim().min(1),
-      label: z.string().trim().min(1).max(80),
-      value: z.string().trim().min(1).max(200),
-      href: z
-        .string()
-        .trim()
-        .refine((val) => val === '' || isSafeChannelHref(val), {
-          message: 'Channel link must be https://, http://, or mailto:.',
-        })
-        .optional()
-        .transform((val) => (val && val.length > 0 ? val : undefined)),
-    })
-  ),
+  channels: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1).max(120),
+        label: z.string().trim().min(1).max(80),
+        value: z.string().trim().min(1).max(200),
+        href: z
+          .string()
+          .trim()
+          .refine((val) => val === '' || isSafeChannelHref(val), {
+            message: 'Channel link must be https://, http://, or mailto:.',
+          })
+          .optional()
+          .transform((val) => (val && val.length > 0 ? val : undefined)),
+      })
+    )
+    .max(20),
   preferences: z
     .object({
       acceptInquiries: z.boolean().optional(),
@@ -295,6 +397,11 @@ export const contactEnquirySubmissionSchema = z.object({
     .max(5000, 'Message cannot exceed 5,000 characters.'),
   website: z.string().max(200).optional().default(''),
   formLoadedAtMs: z.number().finite().optional(),
+  idempotencyKey: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9_-]{16,80}$/, 'Invalid idempotency key format.')
+    .optional(),
 });
 
 export const contactEnquiryUpdateSchema = z.object({
