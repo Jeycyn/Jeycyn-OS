@@ -53,7 +53,13 @@ export const Taskbar: React.FC<TaskbarProps> = ({
   const allConfigs = repository.getDesktopApps();
 
   const [now, setNow] = useState(() => new Date());
-  const [hoveredAppId, setHoveredAppId] = useState<OSAppId | null>(null);
+  const [hoveredTooltip, setHoveredTooltip] = useState<{
+    id: OSAppId;
+    title: string;
+    statusLabel: string | null;
+    centerX: number;
+    anchorY: number;
+  } | null>(null);
   const searchShortcutLabel = useMemo(() => getSearchShortcutLabel(), []);
 
   useEffect(() => {
@@ -84,6 +90,11 @@ export const Taskbar: React.FC<TaskbarProps> = ({
   const btnHeightClass = preferences.taskbarCompact ? 'h-8' : 'h-9';
   const iconButtonClass = preferences.taskbarCompact ? 'h-8' : 'h-10';
 
+  const hasSystemIssue =
+    !isBrowserOnline ||
+    connectionSource === 'supabase-error' ||
+    backendHealthStatus === 'unreachable';
+
   const statusDotClass = !isBrowserOnline
     ? 'bg-rose-500'
     : connectionSource === 'supabase-error' ||
@@ -96,7 +107,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
   return (
     <footer
       onClick={(e) => e.stopPropagation()}
-      className={`fixed left-0 right-0 z-40 px-3 sm:px-4 flex items-center justify-between gap-4 border-slate-200/85 transition-[height] duration-150 ${
+      className={`fixed left-0 right-0 z-40 px-2.5 sm:px-4 flex items-center justify-between gap-2 sm:gap-3 border-slate-200/85 transition-[height] duration-150 ${
         isTopBar ? 'top-0 border-b' : 'bottom-0 border-t'
       } ${barHeightClass} ${
         preferences.elevatedGlassSurfaces
@@ -137,13 +148,13 @@ export const Taskbar: React.FC<TaskbarProps> = ({
             }}
             aria-label={`Search JEYCYN OS (${searchShortcutLabel})`}
             title={`Search (${searchShortcutLabel})`}
-            className={`hidden md:flex items-center justify-between gap-5 px-3 w-56 rounded-xl border border-slate-200/85 bg-white/75 hover:bg-white hover:border-slate-300 text-xs text-slate-500 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 ${btnHeightClass}`}
+            className={`hidden md:flex items-center justify-between gap-3 lg:gap-5 px-3 w-44 lg:w-56 rounded-xl border border-slate-200/85 bg-white/75 hover:bg-white hover:border-slate-300 text-xs text-slate-500 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 ${btnHeightClass}`}
           >
-            <span className="flex items-center gap-2">
-              <Search size={13} className="text-slate-400" />
-              <span>Search JEYCYN OS…</span>
+            <span className="flex items-center gap-2 min-w-0">
+              <Search size={13} className="text-slate-400 shrink-0" />
+              <span className="truncate">Search JEYCYN OS…</span>
             </span>
-            <span className="font-mono-tabular text-[10px] text-slate-400">
+            <span className="font-mono-tabular text-[11px] text-slate-400 shrink-0">
               {searchShortcutLabel}
             </span>
           </button>
@@ -151,7 +162,10 @@ export const Taskbar: React.FC<TaskbarProps> = ({
       </div>
 
       {/* Center Zone: Pinned & Running Applications */}
-      <div className="flex items-center gap-1.5 overflow-x-auto py-1">
+      <div
+        className="flex items-center gap-1 sm:gap-1.5 min-w-0 overflow-x-auto os-scroll py-1"
+        onScroll={() => setHoveredTooltip(null)}
+      >
         {taskbarAppIds.map((id) => {
           const def = allConfigs.find((c) => c.appId === id);
           if (!def) return null;
@@ -160,28 +174,36 @@ export const Taskbar: React.FC<TaskbarProps> = ({
           const isOpen = Boolean(win?.isOpen);
           const isMinimized = Boolean(win?.isMinimized);
           const isActive = isOpen && !isMinimized && focusedWindowId === id;
+          const statusLabel = isOpen
+            ? isActive
+              ? 'Active'
+              : isMinimized
+                ? 'Minimized'
+                : 'Open'
+            : null;
 
           return (
             <div
               key={id}
               className="relative flex flex-col items-center shrink-0"
-              onMouseEnter={() => setHoveredAppId(id)}
-              onMouseLeave={() => setHoveredAppId(null)}
+              onMouseEnter={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                const rawCenterX = rect.left + rect.width / 2;
+                const safeMargin = 88;
+                const clampedX = Math.min(
+                  Math.max(safeMargin, rawCenterX),
+                  Math.max(safeMargin, window.innerWidth - safeMargin)
+                );
+                setHoveredTooltip({
+                  id,
+                  title: def.title,
+                  statusLabel,
+                  centerX: clampedX,
+                  anchorY: isTopBar ? rect.bottom + 8 : window.innerHeight - rect.top + 8,
+                });
+              }}
+              onMouseLeave={() => setHoveredTooltip((prev) => (prev?.id === id ? null : prev))}
             >
-              {hoveredAppId === id && (
-                <div
-                  className={`pointer-events-none absolute left-1/2 -translate-x-1/2 px-2.5 py-1.5 rounded-lg bg-[#0F172A] text-white text-[11px] font-medium whitespace-nowrap shadow-lg flex items-center gap-1.5 ${
-                    isTopBar ? 'top-12' : 'bottom-12'
-                  }`}
-                >
-                  <span>{def.title}</span>
-                  {isOpen && (
-                    <span className="text-slate-300 font-normal">
-                      · {isActive ? 'Active' : isMinimized ? 'Minimized' : 'Open'}
-                    </span>
-                  )}
-                </div>
-              )}
 
               <button
                 type="button"
@@ -247,21 +269,23 @@ export const Taskbar: React.FC<TaskbarProps> = ({
             setQuickSettingsOpen((prev) => !prev);
           }}
           aria-expanded={quickSettingsOpen}
-          aria-label="System Status and Quick Settings"
-          title="System Status & Quick Settings"
+          aria-label={`Quick Settings${hasSystemIssue ? ', attention needed' : ''}`}
+          title="Quick Settings"
           className={`px-2.5 rounded-xl flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 ${btnHeightClass} ${
             quickSettingsOpen
               ? 'bg-white text-[#0F172A] shadow-xs ring-1 ring-slate-200'
               : 'text-slate-600 hover:text-[#0F172A] hover:bg-white/80'
           }`}
         >
-          {isBrowserOnline ? (
-            <span className={`w-2 h-2 rounded-full ${statusDotClass}`} aria-hidden="true" />
-          ) : (
+          {!isBrowserOnline ? (
             <WifiOff size={13} className="text-rose-600" />
+          ) : (
+            hasSystemIssue && (
+              <span className={`w-2 h-2 rounded-full ${statusDotClass}`} aria-hidden="true" />
+            )
           )}
           <SlidersHorizontal size={13} className="text-[#2563EB]" />
-          <span className="hidden sm:inline text-xs font-medium">System</span>
+          <span className="hidden lg:inline text-xs font-medium">Settings</span>
         </button>
 
         <button
@@ -301,11 +325,30 @@ export const Taskbar: React.FC<TaskbarProps> = ({
           <span className="font-mono-tabular text-[11px] font-medium text-[#0F172A] leading-none">
             {timeString}
           </span>
-          <span className="font-mono-tabular text-[10px] text-slate-500 leading-none mt-1">
+          <span className="font-mono-tabular text-[11px] text-slate-500 leading-none mt-0.5">
             {dateString}
           </span>
         </button>
       </div>
+      {hoveredTooltip && (
+        <div
+          aria-hidden="true"
+          style={{
+            left: hoveredTooltip.centerX,
+            ...(isTopBar
+              ? { top: hoveredTooltip.anchorY }
+              : { bottom: hoveredTooltip.anchorY }),
+          }}
+          className="pointer-events-none fixed z-50 -translate-x-1/2 max-w-[calc(100vw-16px)] px-2.5 py-1.5 rounded-lg bg-[#0F172A] text-white text-[11px] font-medium whitespace-nowrap shadow-lg flex items-center gap-1.5"
+        >
+          <span className="truncate">{hoveredTooltip.title}</span>
+          {hoveredTooltip.statusLabel && (
+            <span className="text-slate-300 font-normal shrink-0">
+              · {hoveredTooltip.statusLabel}
+            </span>
+          )}
+        </div>
+      )}
     </footer>
   );
 };

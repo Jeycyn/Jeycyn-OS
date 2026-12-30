@@ -79,7 +79,7 @@ export const ExperimentsApp: React.FC = () => {
     <div className="flex flex-col h-full bg-white/75">
       {/* Lab Notebook Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 sm:px-6 py-3.5 border-b border-slate-200/80 bg-white/60 shrink-0">
-        <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100/90 overflow-x-auto">
+        <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100/90 max-w-full overflow-x-auto os-scroll">
           {STATUS_OPTIONS.map((opt) => (
             <button
               key={opt.id}
@@ -189,7 +189,7 @@ export const ExperimentsApp: React.FC = () => {
                     <p className="text-sm text-slate-600 leading-relaxed">{exp.summary}</p>
 
                     {exp.technicalNotes && (
-                      <div className="p-3.5 rounded-xl border border-slate-200/75 bg-[#F8FAFC] text-xs text-slate-700 leading-relaxed font-mono-tabular">
+                      <div className="p-3.5 rounded-xl border border-slate-200/75 bg-[#F8FAFC] text-xs text-slate-700 leading-relaxed">
                         {exp.technicalNotes}
                       </div>
                     )}

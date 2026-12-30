@@ -186,7 +186,7 @@ export const NotificationCentrePopover: React.FC = () => {
           <Bell size={14} className="text-[#2563EB]" />
           <span className="text-xs font-semibold text-[#0F172A]">Notification Centre</span>
           {unreadCount > 0 && (
-            <span className="text-[10px] font-mono-tabular font-semibold px-1.5 py-0.5 rounded bg-[#2563EB]/10 text-[#2563EB]">
+            <span className="text-[11px] font-mono-tabular font-semibold px-1.5 py-0.5 rounded bg-[#2563EB]/10 text-[#2563EB]">
               {unreadCount} new
             </span>
           )}
@@ -223,8 +223,7 @@ export const NotificationCentrePopover: React.FC = () => {
             <Bell size={20} className="mx-auto text-slate-300" />
             <div className="text-xs font-semibold text-[#0F172A]">All caught up</div>
             <p className="text-[11px] text-slate-500 leading-relaxed">
-              System events—such as content updates, connectivity changes, and confirmed enquiry
-              submissions—appear here.
+              Updates, connectivity alerts, and message confirmations appear here.
             </p>
           </div>
         ) : (
@@ -243,7 +242,7 @@ export const NotificationCentrePopover: React.FC = () => {
                     {item.title}
                   </span>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-[10px] font-mono-tabular text-slate-400">
+                    <span className="text-[11px] font-mono-tabular text-slate-400">
                       {formatTime(item.timestamp)}
                     </span>
                     <button

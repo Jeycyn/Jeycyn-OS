@@ -7,6 +7,7 @@ import {
   OSAppId,
   OSWindowState,
 } from '../../os/types';
+import { getGridCellMetrics } from '../../os/desktopStore';
 import { AppIconGlyph, FolderIconGlyph } from './AppIconGlyph';
 import { ContextMenuState } from './ContextMenu';
 
@@ -31,8 +32,8 @@ interface DesktopIconGridProps {
 }
 
 const DRAG_THRESHOLD_PX = 6;
-const DESKTOP_GRID_TRACK_CLASSES =
-  'grid grid-flow-col auto-cols-[minmax(72px,84px)] grid-rows-[repeat(auto-fill,minmax(84px,1fr))] items-center justify-items-center gap-x-2 gap-y-1.5 pl-4 pr-1 py-2';
+const DESKTOP_GRID_BASE_CLASSES =
+  'grid grid-flow-col items-center justify-items-center pl-4 pr-1 py-2';
 
 export const DesktopIconGrid: React.FC<DesktopIconGridProps> = ({
   items,
@@ -40,6 +41,7 @@ export const DesktopIconGrid: React.FC<DesktopIconGridProps> = ({
   selectedItemId,
   renamingItemId,
   iconSize,
+  maxGridRows,
   singleClickToOpen,
   showGridGuides = false,
   windows,
@@ -107,7 +109,7 @@ export const DesktopIconGrid: React.FC<DesktopIconGridProps> = ({
         value && value !== 'none'
           ? value.trim().split(/\s+/).filter(Boolean).length
           : 0;
-      const rows = parseTrackCount(styles.gridTemplateRows);
+      const rows = Math.max(1, parseTrackCount(styles.gridTemplateRows) || maxGridRows);
       const measuredCols = parseTrackCount(styles.gridTemplateColumns);
       const neededCols =
         orderedItems.length > 0 && rows > 0
@@ -128,7 +130,7 @@ export const DesktopIconGrid: React.FC<DesktopIconGridProps> = ({
       ro?.disconnect();
       window.removeEventListener('resize', measure);
     };
-  }, [visible, showGridGuides, orderedItems.length, iconSize]);
+  }, [visible, showGridGuides, orderedItems.length, iconSize, maxGridRows]);
 
   if (!visible) return null;
 
@@ -252,6 +254,14 @@ export const DesktopIconGrid: React.FC<DesktopIconGridProps> = ({
     }
   };
 
+  const { cellWidth, cellHeight, gap } = getGridCellMetrics(iconSize);
+  const trackRows = Math.max(1, maxGridRows);
+  const gridTrackStyle: React.CSSProperties = {
+    gridAutoColumns: `${cellWidth}px`,
+    gridTemplateRows: `repeat(${trackRows}, minmax(0, ${cellHeight}px))`,
+    gap: `${gap}px`,
+  };
+
   const guideCellCount =
     showGridGuides && gridDims.rows > 0 && gridDims.cols > 0
       ? gridDims.rows * gridDims.cols
@@ -261,18 +271,20 @@ export const DesktopIconGrid: React.FC<DesktopIconGridProps> = ({
     <nav
       ref={navRef}
       aria-label="Desktop Applications and Folders"
-      className={`relative z-10 h-full max-h-[calc(100vh-5rem)] self-start ${DESKTOP_GRID_TRACK_CLASSES} pointer-events-none`}
+      style={gridTrackStyle}
+      className={`relative z-10 max-h-full self-start ${DESKTOP_GRID_BASE_CLASSES} pointer-events-none`}
     >
       {guideCellCount > 0 && (
         <div
           aria-hidden="true"
           data-desktop-grid-guides="true"
-          className={`absolute inset-0 ${DESKTOP_GRID_TRACK_CLASSES} pointer-events-none`}
+          style={gridTrackStyle}
+          className={`absolute inset-0 ${DESKTOP_GRID_BASE_CLASSES} pointer-events-none`}
         >
           {Array.from({ length: guideCellCount }, (_, idx) => (
             <div
               key={idx}
-              className="w-full h-full max-w-[84px] max-h-[104px] rounded-2xl border border-dashed border-[#2563EB]/25 bg-[#2563EB]/[0.025]"
+              className="w-full h-full rounded-2xl border border-dashed border-[#2563EB]/25 bg-[#2563EB]/[0.025]"
             />
           ))}
         </div>
@@ -342,7 +354,7 @@ export const DesktopIconGrid: React.FC<DesktopIconGridProps> = ({
             aria-label={`${item.label}${item.kind === 'folder' ? ' folder' : ''}${
               isRunning ? ', running' : ''
             }`}
-            className={`group pointer-events-auto relative w-full h-full max-w-[84px] max-h-[104px] flex flex-col items-center justify-center gap-1.5 px-1 py-1.5 rounded-2xl border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/50 ${
+            className={`group pointer-events-auto relative w-full h-full flex flex-col items-center justify-center gap-1.5 px-1 py-1.5 rounded-2xl border transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/50 ${
               isDraggingThis
                 ? 'bg-white/90 backdrop-blur-xl border-[#2563EB]/50 shadow-[0_18px_36px_-12px_rgba(15,23,42,0.28)] cursor-grabbing transition-none'
                 : isFolderDropTarget

@@ -182,7 +182,7 @@ export const GlobalSearchPalette: React.FC = () => {
         exit={{ opacity: 0, y: -8, scale: 0.985 }}
         transition={{ duration: preferences.reducedMotion ? 0 : 0.16, ease: [0.16, 1, 0.3, 1] }}
         onClick={(e) => e.stopPropagation()}
-        className={`w-full max-w-3xl rounded-2xl border border-slate-200/90 shadow-[0_32px_90px_-20px_rgba(15,23,42,0.32)] overflow-hidden flex flex-col max-h-[78vh] ${surfaceClass}`}
+        className={`w-full max-w-3xl rounded-2xl border border-slate-200/90 shadow-[0_32px_90px_-20px_rgba(15,23,42,0.32)] overflow-hidden flex flex-col max-h-[78dvh] ${surfaceClass}`}
       >
         {/* Search Input Header */}
         <div className="flex items-center gap-3 px-4 sm:px-5 py-3.5 border-b border-slate-200/80 bg-white/75 focus-within:ring-2 focus-within:ring-inset focus-within:ring-[#2563EB]/30">
@@ -212,7 +212,7 @@ export const GlobalSearchPalette: React.FC = () => {
               <X size={14} />
             </button>
           )}
-          <kbd className="hidden sm:inline-flex items-center px-2 py-0.5 text-[10px] font-mono-tabular text-slate-500 border border-slate-200 rounded bg-slate-50">
+          <kbd className="hidden sm:inline-flex items-center px-2 py-0.5 text-[11px] font-mono-tabular text-slate-500 border border-slate-200 rounded bg-slate-50">
             ESC
           </kbd>
         </div>
@@ -224,8 +224,8 @@ export const GlobalSearchPalette: React.FC = () => {
           </div>
         )}
         {cmsStatus === 'error' && (
-          <div className="px-5 py-2 bg-rose-50/80 border-b border-rose-200/80 flex items-center justify-between gap-2 text-[11px] text-rose-700">
-            <span>{cmsError ?? 'Live search is temporarily unavailable; showing saved content.'}</span>
+          <div className="px-4 sm:px-5 py-2 bg-rose-50/80 border-b border-rose-200/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-rose-700">
+            <span className="min-w-0 flex-1">{cmsError ?? 'Live search is temporarily unavailable; showing saved content.'}</span>
             <button
               type="button"
               onClick={retryCms}
@@ -277,7 +277,7 @@ export const GlobalSearchPalette: React.FC = () => {
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 px-1">
                     Quick Jump
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {repository
                       .getDesktopApps()
                       .slice(0, 6)
@@ -324,7 +324,7 @@ export const GlobalSearchPalette: React.FC = () => {
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                       {group.label}
                     </span>
-                    <span className="font-mono-tabular text-[10px] text-slate-400">
+                    <span className="font-mono-tabular text-[11px] text-slate-400">
                       {group.results.length}
                     </span>
                   </div>
@@ -356,7 +356,7 @@ export const GlobalSearchPalette: React.FC = () => {
                                 <HighlightedText text={item.title} query={searchQuery} />
                               </span>
                               {item.badge && (
-                                <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 capitalize shrink-0">
+                                <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 capitalize shrink-0">
                                   {item.badge}
                                 </span>
                               )}
@@ -387,7 +387,7 @@ export const GlobalSearchPalette: React.FC = () => {
                 <div className="flex items-center gap-2.5">
                   <AppIconGlyph appId={activeResult.targetAppId} size="md" />
                   <div className="min-w-0">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#2563EB]">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[#2563EB]">
                       {activeResult.categoryLabel}
                     </div>
                     <div className="text-xs font-semibold text-[#0F172A] truncate">
@@ -414,10 +414,10 @@ export const GlobalSearchPalette: React.FC = () => {
         </div>
 
         {/* Keyboard Navigation Hints */}
-        <div className="px-4 sm:px-5 py-2 border-t border-slate-200/80 bg-white/75 flex items-center justify-between text-[11px] text-slate-500">
+        <div className="px-4 sm:px-5 py-2 border-t border-slate-200/80 bg-white/75 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
           <div className="flex items-center gap-3">
             <span className="inline-flex items-center gap-1">
-              <kbd className="px-1.5 py-0.5 border border-slate-200 rounded bg-white text-[10px] font-mono-tabular">
+              <kbd className="px-1.5 py-0.5 border border-slate-200 rounded bg-white text-[11px] font-mono-tabular">
                 ↑↓
               </kbd>
               Navigate
@@ -427,7 +427,7 @@ export const GlobalSearchPalette: React.FC = () => {
               Open target
             </span>
           </div>
-          <span className="font-mono-tabular text-[10px]">
+          <span className="text-[11px]">
             Published Public Scope Only
           </span>
         </div>

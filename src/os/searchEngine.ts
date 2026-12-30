@@ -62,12 +62,50 @@ function isPublicPublished(record: unknown): boolean {
   return true;
 }
 
-function tokenizeQuery(query: string): string[] {
+export const SEARCH_STOP_WORDS = new Set([
+  'a', 'an', 'the', 'is', 'are', 'was', 'were', 'be', 'been', 'being',
+  'to', 'of', 'in', 'on', 'at', 'for', 'with', 'and', 'or', 'but', 'by',
+  'from', 'as', 'it', 'its', 'this', 'that', 'these', 'those',
+  'who', 'what', 'where', 'when', 'why', 'how', 'which',
+  'can', 'could', 'would', 'should', 'do', 'does', 'did',
+  'has', 'have', 'had', 'will', 'am',
+  'i', 'me', 'my', 'mine', 'you', 'your', 'yours', 'we', 'our',
+  'he', 'his', 'him', 'she', 'her', 'they', 'their',
+  'tell', 'show', 'give', 'find', 'get', 'see', 'look', 'looking',
+  'please', 'about', 'any', 'some', 'there', 'here', 'take', 'go',
+  'open', 'let', 'know', 'more', 'much', 'really', 'just', 'up', 'out',
+  'into', 'like', 'also', 'ever', 'done', 'worked', 'work',
+]);
+
+export function normalizeQueryText(query: string): string {
   return query
-    .trim()
     .toLowerCase()
-    .split(/\s+/)
-    .filter((token) => token.length > 0);
+    .replace(/['’]s\b/g, '')
+    .replace(/[^a-z0-9\s]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function tokenizeQuery(query: string): string[] {
+  const normalized = normalizeQueryText(query);
+  if (!normalized) return [];
+  return normalized.split(' ').filter((token) => token.length > 0);
+}
+
+/**
+ * Extracts meaningful search tokens by stripping punctuation, possessives, and
+ * conversational filler words. Falls back to raw normalized tokens if all
+ * tokens were stop words.
+ */
+export function tokenizeMeaningfulQuery(query: string, extraKeep?: Set<string>): string[] {
+  const raw = tokenizeQuery(query);
+  if (raw.length === 0) return [];
+  const filtered = raw.filter(
+    (token) =>
+      (token.length > 1 || extraKeep?.has(token)) &&
+      (!SEARCH_STOP_WORDS.has(token) || extraKeep?.has(token))
+  );
+  return filtered.length > 0 ? filtered : raw;
 }
 
 interface ScoreField {
@@ -87,41 +125,68 @@ function scoreFields(
   let totalScore = 0;
   const matchedSet = new Set<string>();
   let firstMatchedField = '';
+  let exactPhraseMatched = false;
 
   const combinedText = fields
-    .map((f) => f.text)
+    .map((f) => normalizeQueryText(f.text))
     .filter(Boolean)
-    .join(' ')
-    .toLowerCase();
+    .join(' ');
 
-  // Require every token in multi-word query to match at least somewhere across searchable fields
-  const allTokensPresent = tokens.every((token) => combinedText.includes(token));
-  if (!allTokensPresent) {
+  if (!combinedText) {
+    return { score: 0, matchedTerms: [], firstMatchedField: '' };
+  }
+
+  const normalizedPhrase = tokens.join(' ');
+  const matchedTokenCount = tokens.filter((token) => combinedText.includes(token)).length;
+  const minRequired = tokens.length <= 2 ? 1 : Math.ceil(tokens.length * 0.5);
+
+  if (matchedTokenCount === 0) {
+    return { score: 0, matchedTerms: [], firstMatchedField: '' };
+  }
+
+  // Require at least half of meaningful tokens for longer multi-word queries unless the exact phrase hits
+  const hasFullPhrase =
+    normalizedPhrase.length > 0 && combinedText.includes(normalizedPhrase);
+  if (tokens.length > 2 && matchedTokenCount < minRequired && !hasFullPhrase) {
     return { score: 0, matchedTerms: [], firstMatchedField: '' };
   }
 
   for (const field of fields) {
     if (!field.text) continue;
-    const lower = field.text.toLowerCase();
+    const lower = normalizeQueryText(field.text);
+    if (!lower) continue;
 
-    if (lower === normalizedQuery) {
-      totalScore += field.weight * 3.5;
+    if (normalizedQuery && lower === normalizedQuery) {
+      totalScore += field.weight * 4;
+      exactPhraseMatched = true;
       if (!firstMatchedField) firstMatchedField = field.text;
-    } else if (lower.startsWith(normalizedQuery)) {
-      totalScore += field.weight * 2.4;
+    } else if (normalizedPhrase && lower.startsWith(normalizedPhrase)) {
+      totalScore += field.weight * 2.8;
+      exactPhraseMatched = true;
       if (!firstMatchedField) firstMatchedField = field.text;
-    } else if (lower.includes(normalizedQuery)) {
-      totalScore += field.weight * 1.8;
+    } else if (normalizedPhrase && lower.includes(normalizedPhrase)) {
+      totalScore += field.weight * 2.1;
+      exactPhraseMatched = true;
       if (!firstMatchedField) firstMatchedField = field.text;
     }
 
     for (const token of tokens) {
       if (lower.includes(token)) {
         matchedSet.add(token);
-        totalScore += field.weight;
+        // Word-boundary match ranks slightly higher than substring match
+        const wordMatch = lower.split(' ').includes(token);
+        totalScore += wordMatch ? field.weight : field.weight * 0.7;
         if (!firstMatchedField) firstMatchedField = field.text;
       }
     }
+  }
+
+  // Reward completeness so queries matching every meaningful word outrank partial hits
+  const coverageRatio = matchedSet.size / tokens.length;
+  if (coverageRatio === 1) {
+    totalScore *= 1.3;
+  } else if (!exactPhraseMatched) {
+    totalScore *= 0.65 + 0.35 * coverageRatio;
   }
 
   return {
@@ -186,8 +251,8 @@ export function searchGlobalContent(
   rawQuery: string,
   options?: { maxPerGroup?: number }
 ): GlobalSearchResponse {
-  const normalizedQuery = rawQuery.trim().toLowerCase();
-  const tokens = tokenizeQuery(rawQuery);
+  const normalizedQuery = normalizeQueryText(rawQuery);
+  const tokens = tokenizeMeaningfulQuery(rawQuery);
   const maxPerGroup = options?.maxPerGroup ?? 5;
 
   if (tokens.length === 0) {

@@ -245,7 +245,7 @@ export const ContactApp: React.FC = () => {
       } | null;
 
       if (!data) {
-        const msg = "We couldn't submit your enquiry right now. Please try again.";
+        const msg = "Your enquiry couldn't be submitted right now. Please try again.";
         setSubmitError(msg);
         setLiveAnnouncement(msg);
         notify({
@@ -269,10 +269,10 @@ export const ContactApp: React.FC = () => {
             : data.code === 'RATE_LIMITED'
               ? 'Too many enquiries were sent recently. Please wait a moment and try again.'
               : data.code === 'DATABASE_ERROR'
-                ? "We couldn't submit your enquiry right now. Please try again later or use direct email below."
+                ? "Your enquiry couldn't be submitted right now. Please try again later or use direct email below."
                 : data.error ||
                   data.message ||
-                  "We couldn't submit your enquiry right now. Please try again.";
+                  "Your enquiry couldn't be submitted right now. Please try again.";
         setSubmitError(errorText);
         setLiveAnnouncement(errorText);
         notify({
@@ -321,7 +321,7 @@ export const ContactApp: React.FC = () => {
       triggerSuccessSequence();
     } catch {
       const errorText =
-        "We couldn't submit your enquiry right now. Please check your connection and try again.";
+        "Your enquiry couldn't be submitted right now. Please check your connection and try again.";
       setSubmitError(errorText);
       setLiveAnnouncement(errorText);
       notify({
@@ -340,6 +340,12 @@ export const ContactApp: React.FC = () => {
   const primaryMailtoHref = sanitizeMailtoHref(contactInfo.primaryEmail);
   const professionalLinks = profile.professionalLinks ?? [];
   const isAnimating = phase === 'sucking' || phase === 'morphing';
+  const trimmedMessageLength = message.trim().length;
+  const responseWindowNote = contactInfo.preferences?.responseWindowNote?.trim() || '';
+  const availabilityNote = contactInfo.availabilityNote?.trim() || '';
+  const showSeparateResponseWindow =
+    Boolean(responseWindowNote) &&
+    responseWindowNote.toLowerCase() !== availabilityNote.toLowerCase();
 
   return (
     <div
@@ -360,7 +366,9 @@ export const ContactApp: React.FC = () => {
             isWide
               ? 'col-span-5 relative z-10'
               : isMobile
-                ? 'sticky top-0 z-20 h-32 w-full shrink-0'
+                ? phase === 'idle'
+                  ? 'relative z-10 h-20 w-full shrink-0'
+                  : 'relative z-10 h-32 w-full shrink-0'
                 : 'relative z-10 h-40 w-full shrink-0'
           }
         >
@@ -461,13 +469,17 @@ export const ContactApp: React.FC = () => {
                     </h2>
                     <p className="text-xs text-slate-500 leading-relaxed">
                       Share what you&apos;re building or thinking through — I read every message
-                      personally.
+                      personally. Fields marked <span className="text-rose-600 font-medium">*</span>{' '}
+                      are required.
                     </p>
                   </div>
 
                   {submitError && (
-                    <div className="p-3 rounded-xl border border-rose-200 bg-rose-50/70 flex items-start gap-2 text-xs text-rose-700">
-                      <AlertCircle size={14} className="shrink-0 mt-0.5" />
+                    <div
+                      role="alert"
+                      className="p-3 rounded-xl border border-rose-200 bg-rose-50/70 flex items-start gap-2 text-xs text-rose-700"
+                    >
+                      <AlertCircle size={14} className="shrink-0 mt-0.5" aria-hidden="true" />
                       <span>{submitError}</span>
                     </div>
                   )}
@@ -494,11 +506,20 @@ export const ContactApp: React.FC = () => {
                         htmlFor="contact-name"
                         className="block text-xs font-medium text-slate-700 mb-1.5"
                       >
-                        Your Name
+                        Your Name{' '}
+                        <span className="text-rose-600" aria-hidden="true">
+                          *
+                        </span>
                       </label>
                       <input
                         id="contact-name"
                         type="text"
+                        required
+                        aria-required="true"
+                        aria-invalid={Boolean(fieldErrors.senderName)}
+                        aria-describedby={
+                          fieldErrors.senderName ? 'contact-name-error' : undefined
+                        }
                         value={senderName}
                         onChange={(e) => {
                           setSenderName(e.target.value);
@@ -514,7 +535,13 @@ export const ContactApp: React.FC = () => {
                         }`}
                       />
                       {fieldErrors.senderName && (
-                        <p className="text-[11px] text-rose-600 mt-1">{fieldErrors.senderName}</p>
+                        <p
+                          id="contact-name-error"
+                          role="alert"
+                          className="text-[11px] text-rose-600 mt-1"
+                        >
+                          {fieldErrors.senderName}
+                        </p>
                       )}
                     </div>
 
@@ -523,11 +550,20 @@ export const ContactApp: React.FC = () => {
                         htmlFor="contact-email"
                         className="block text-xs font-medium text-slate-700 mb-1.5"
                       >
-                        Email Address
+                        Email Address{' '}
+                        <span className="text-rose-600" aria-hidden="true">
+                          *
+                        </span>
                       </label>
                       <input
                         id="contact-email"
                         type="email"
+                        required
+                        aria-required="true"
+                        aria-invalid={Boolean(fieldErrors.senderEmail)}
+                        aria-describedby={
+                          fieldErrors.senderEmail ? 'contact-email-error' : undefined
+                        }
                         value={senderEmail}
                         onChange={(e) => {
                           setSenderEmail(e.target.value);
@@ -543,7 +579,13 @@ export const ContactApp: React.FC = () => {
                         }`}
                       />
                       {fieldErrors.senderEmail && (
-                        <p className="text-[11px] text-rose-600 mt-1">{fieldErrors.senderEmail}</p>
+                        <p
+                          id="contact-email-error"
+                          role="alert"
+                          className="text-[11px] text-rose-600 mt-1"
+                        >
+                          {fieldErrors.senderEmail}
+                        </p>
                       )}
                     </div>
                   </div>
@@ -575,11 +617,23 @@ export const ContactApp: React.FC = () => {
                       htmlFor="contact-message"
                       className="block text-xs font-medium text-slate-700 mb-1.5"
                     >
-                      Message
+                      Message{' '}
+                      <span className="text-rose-600" aria-hidden="true">
+                        *
+                      </span>
                     </label>
                     <textarea
                       id="contact-message"
                       rows={4}
+                      required
+                      aria-required="true"
+                      minLength={15}
+                      aria-invalid={Boolean(fieldErrors.message)}
+                      aria-describedby={
+                        fieldErrors.message
+                          ? 'contact-message-hint contact-message-error'
+                          : 'contact-message-hint'
+                      }
                       value={message}
                       onChange={(e) => {
                         setMessage(e.target.value);
@@ -594,23 +648,47 @@ export const ContactApp: React.FC = () => {
                           : 'border-slate-200 focus:border-[#2563EB]'
                       }`}
                     />
+                    <div
+                      id="contact-message-hint"
+                      className="mt-1 flex items-center justify-between gap-2 text-[11px] text-slate-500"
+                    >
+                      <span>
+                        {trimmedMessageLength < 15
+                          ? 'Minimum 15 characters.'
+                          : 'Minimum length met.'}
+                      </span>
+                      <span className="font-mono-tabular shrink-0">
+                        {trimmedMessageLength < 15
+                          ? `${trimmedMessageLength}/15`
+                          : `${trimmedMessageLength} chars`}
+                      </span>
+                    </div>
                     {fieldErrors.message && (
-                      <p className="text-[11px] text-rose-600 mt-1">{fieldErrors.message}</p>
+                      <p
+                        id="contact-message-error"
+                        role="alert"
+                        className="text-[11px] text-rose-600 mt-1"
+                      >
+                        {fieldErrors.message}
+                      </p>
                     )}
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    {!isWide && contactInfo.availabilityNote ? (
-                      <span className="text-[11px] text-slate-500 leading-snug max-w-[30ch]">
-                        {contactInfo.availabilityNote}
-                      </span>
+                    {availabilityNote || responseWindowNote ? (
+                      <div className="text-[11px] text-slate-500 leading-snug max-w-[38ch] space-y-0.5">
+                        {availabilityNote && <p>{availabilityNote}</p>}
+                        {showSeparateResponseWindow && (
+                          <p className="font-medium text-slate-600">{responseWindowNote}</p>
+                        )}
+                      </div>
                     ) : (
                       <span />
                     )}
                     <button
                       type="submit"
                       disabled={submitting || phase === 'sucking'}
-                      className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-medium rounded-xl bg-[#2563EB] text-white hover:bg-[#1D4ED8] disabled:opacity-55 transition-colors shadow-sm"
+                      className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[40px] px-5 py-2.5 text-sm font-medium rounded-xl bg-[#2563EB] text-white hover:bg-[#1D4ED8] disabled:opacity-55 transition-colors shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/45 focus-visible:ring-offset-1"
                     >
                       <Send size={14} />
                       <span>{submitting ? 'Sending…' : 'Send Enquiry'}</span>
@@ -630,7 +708,7 @@ export const ContactApp: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleCopy('primary-email', contactInfo.primaryEmail)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-lg border border-slate-200/90 bg-white text-slate-700 hover:border-[#2563EB]/40 hover:text-[#2563EB] transition-colors"
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[32px] px-3.5 py-2 sm:px-2.5 sm:py-1 text-xs sm:text-[11px] font-medium rounded-lg border border-slate-200/90 bg-white text-slate-700 hover:border-[#2563EB]/40 hover:text-[#2563EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
                     >
                       {copiedId === 'primary-email' ? <Check size={12} /> : <Copy size={12} />}
                       <span>{copiedId === 'primary-email' ? 'Copied' : 'Copy Email'}</span>
@@ -638,7 +716,7 @@ export const ContactApp: React.FC = () => {
                     {primaryMailtoHref && (
                       <a
                         href={primaryMailtoHref}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-lg bg-[#0F172A] text-white hover:bg-slate-800 transition-colors"
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[32px] px-3.5 py-2 sm:px-2.5 sm:py-1 text-xs sm:text-[11px] font-medium rounded-lg bg-[#0F172A] text-white hover:bg-slate-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
                       >
                         <span>Open Mail App</span>
                         <ExternalLink size={11} />
@@ -647,7 +725,7 @@ export const ContactApp: React.FC = () => {
                   </div>
 
                   {(contactInfo.channels.length > 0 || professionalLinks.length > 0) && (
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-1.5">
                       {contactInfo.channels.map((ch) => {
                         const safeHref = sanitizeChannelHref(ch.href);
                         if (!safeHref || ch.value === contactInfo.primaryEmail) return null;
@@ -657,7 +735,7 @@ export const ContactApp: React.FC = () => {
                             href={safeHref}
                             target={safeHref.startsWith('mailto:') ? undefined : '_blank'}
                             rel={safeHref.startsWith('mailto:') ? undefined : 'noopener noreferrer'}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-lg border border-slate-200/90 bg-white text-slate-600 hover:border-[#2563EB]/40 hover:text-[#2563EB] transition-colors"
+                            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[32px] px-3.5 py-2 sm:px-2.5 sm:py-1 text-xs sm:text-[11px] font-medium rounded-lg border border-slate-200/90 bg-white text-slate-600 hover:border-[#2563EB]/40 hover:text-[#2563EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
                           >
                             <span>{ch.label}</span>
                             <ExternalLink size={10} />
@@ -673,7 +751,7 @@ export const ContactApp: React.FC = () => {
                             href={safeUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-lg border border-slate-200/90 bg-white text-slate-600 hover:border-[#2563EB]/40 hover:text-[#2563EB] transition-colors"
+                            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[32px] px-3.5 py-2 sm:px-2.5 sm:py-1 text-xs sm:text-[11px] font-medium rounded-lg border border-slate-200/90 bg-white text-slate-600 hover:border-[#2563EB]/40 hover:text-[#2563EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
                           >
                             <span>{link.label}</span>
                             <ExternalLink size={10} />

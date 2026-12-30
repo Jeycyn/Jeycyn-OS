@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, ChevronLeft, ChevronRight, FolderKanban } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, FolderKanban, Mail } from 'lucide-react';
 import { useContent } from '../../cms/ContentContext';
 import { ProjectRecord } from '../../cms/schema';
 import { sanitizeMediaSrc } from '../../cms/validation';
@@ -246,49 +246,95 @@ export const LivingDesktopCenter: React.FC<LivingDesktopCenterProps> = ({
   return (
     <div className="relative z-[3] w-full h-full min-w-0 flex flex-col items-center justify-center gap-[clamp(1.25rem,3vh,2.5rem)] pointer-events-none px-[clamp(0.25rem,1.5vw,1rem)]">
       {/* A. Upper-Center Open-Canvas Profile Header (no card box) */}
-      <motion.button
-        type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onOpenApp('profile');
-        }}
+      <motion.div
         initial={reducedMotion ? false : { opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reducedMotion ? 0 : 0.36, ease: [0.16, 1, 0.3, 1] }}
-        aria-label={`Open profile for ${profile.fullName}`}
-        className="pointer-events-auto group relative flex items-center gap-[clamp(0.875rem,2vw,1.75rem)] w-full max-w-2xl justify-center px-2 py-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/45 rounded-3xl"
+        className="pointer-events-auto flex flex-col items-center gap-[clamp(0.75rem,1.6vh,1rem)] w-full max-w-2xl"
       >
-        <div className="relative shrink-0">
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute -inset-[clamp(0.45rem,0.8vw,0.75rem)] rounded-full bg-gradient-to-br from-white/80 via-white/40 to-sky-200/40 border border-white/90 shadow-[0_12px_32px_-10px_rgba(37,99,235,0.35)] backdrop-blur-sm transition-transform duration-300 group-hover:scale-105"
-          />
-          <AvatarImage
-            src={avatarUrl}
-            alt={avatarAsset?.alt || profile.fullName}
-            name={profile.alias || profile.fullName}
-            className="relative w-[clamp(4.5rem,7vw,7rem)] h-[clamp(4.5rem,7vw,7rem)] rounded-full ring-2 ring-white/90 shadow-lg text-2xl transition-transform duration-300 group-hover:scale-[1.03]"
-          />
-        </div>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenApp('profile');
+          }}
+          aria-label={`Open profile for ${profile.fullName}`}
+          className="group relative flex items-center gap-[clamp(0.875rem,2vw,1.75rem)] w-full justify-center px-2 py-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/45 rounded-3xl"
+        >
+          <div className="relative shrink-0">
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-[clamp(0.45rem,0.8vw,0.75rem)] rounded-full bg-gradient-to-br from-white/80 via-white/40 to-sky-200/40 border border-white/90 shadow-[0_12px_32px_-10px_rgba(37,99,235,0.35)] backdrop-blur-sm transition-transform duration-300 group-hover:scale-105"
+            />
+            <AvatarImage
+              src={avatarUrl}
+              alt={avatarAsset?.alt || profile.fullName}
+              name={profile.alias || profile.fullName}
+              className="relative w-[clamp(4.5rem,7vw,7rem)] h-[clamp(4.5rem,7vw,7rem)] rounded-full ring-2 ring-white/90 shadow-lg text-2xl transition-transform duration-300 group-hover:scale-[1.03]"
+            />
+          </div>
 
-        <div className="relative min-w-0 flex flex-col items-start">
-          <h1 className="font-display text-[clamp(1.65rem,3.2vw,3rem)] font-bold tracking-tight text-[#0F172A] leading-[1.08] text-balance">
-            {profile.fullName}
-          </h1>
-          <p className="text-[clamp(0.875rem,1.25vw,1.15rem)] font-semibold text-[#2563EB] mt-[clamp(0.25rem,0.6vw,0.375rem)] leading-snug">
-            {profile.headline}
-          </p>
-          {bioText && (
-            <p className="text-[clamp(0.85rem,1.05vw,1rem)] text-[#334155] leading-relaxed mt-[clamp(0.25rem,0.6vw,0.375rem)] max-w-[min(100%,56ch)] line-clamp-2 text-pretty">
-              {bioText}
+          <div className="relative min-w-0 flex flex-col items-start">
+            <h1 className="font-display text-[clamp(1.65rem,3.2vw,3rem)] font-bold tracking-tight text-[#0F172A] leading-[1.08] text-balance">
+              {profile.fullName}
+            </h1>
+            <p className="text-[clamp(0.875rem,1.25vw,1.15rem)] font-semibold text-[#2563EB] mt-[clamp(0.25rem,0.6vw,0.375rem)] leading-snug">
+              {profile.headline}
             </p>
-          )}
-          <div
-            aria-hidden="true"
-            className="h-[2px] w-16 bg-gradient-to-r from-[#2563EB] to-transparent mt-3 rounded-full"
-          />
-        </div>
-      </motion.button>
+            {bioText && (
+              <p className="text-[clamp(0.85rem,1.05vw,1rem)] text-[#334155] leading-relaxed mt-[clamp(0.25rem,0.6vw,0.375rem)] max-w-[min(100%,56ch)] line-clamp-2 text-pretty">
+                {bioText}
+              </p>
+            )}
+            <div
+              aria-hidden="true"
+              className="h-[2px] w-16 bg-gradient-to-r from-[#2563EB] to-transparent mt-3 rounded-full"
+            />
+          </div>
+        </button>
+
+        <nav
+          aria-label="Quick portfolio actions"
+          onClick={(e) => e.stopPropagation()}
+          className="flex flex-wrap items-center justify-center gap-2 sm:gap-2.5 px-2"
+        >
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenApp('profile');
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] px-3.5 sm:px-4 py-2 text-xs sm:text-[13px] font-medium text-white shadow-[0_8px_18px_-8px_rgba(37,99,235,0.8)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/45 focus-visible:ring-offset-1"
+          >
+            <span>View Profile</span>
+            <ArrowRight size={14} aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenApp('projects');
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-white/82 hover:bg-white border border-white/90 hover:border-[#2563EB]/40 backdrop-blur-md px-3.5 sm:px-4 py-2 text-xs sm:text-[13px] font-medium text-[#0F172A] hover:text-[#2563EB] shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/45 focus-visible:ring-offset-1"
+          >
+            <FolderKanban size={14} aria-hidden="true" />
+            <span>Explore Projects</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenApp('contact');
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-white/82 hover:bg-white border border-white/90 hover:border-[#2563EB]/40 backdrop-blur-md px-3.5 sm:px-4 py-2 text-xs sm:text-[13px] font-medium text-[#0F172A] hover:text-[#2563EB] shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/45 focus-visible:ring-offset-1"
+          >
+            <Mail size={14} aria-hidden="true" />
+            <span>Get in touch</span>
+          </button>
+        </nav>
+      </motion.div>
 
       {/* B. Projects-Only Inward-Curving Panoramic Gallery */}
       <section
@@ -330,10 +376,10 @@ export const LivingDesktopCenter: React.FC<LivingDesktopCenterProps> = ({
                   className="text-sky-300 mb-2 [@media(max-height:640px)]:hidden"
                 />
                 <h2 className="font-display text-sm sm:text-base font-semibold text-white whitespace-nowrap">
-                  No published projects yet
+                  No projects shared yet
                 </h2>
                 <p className="text-xs text-slate-300 mt-1 max-w-[240px] leading-relaxed [@media(max-height:640px)]:hidden">
-                  Published projects will appear in this gallery.
+                  New projects will appear here as they are added.
                 </p>
               </div>
               <div className="absolute inset-x-0 bottom-0 px-4 py-2.5 bg-slate-900/65 backdrop-blur-md border-t border-white/15 flex items-center justify-between gap-3">

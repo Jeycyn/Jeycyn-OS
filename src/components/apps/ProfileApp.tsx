@@ -175,18 +175,20 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
   const activeSection: ProfileSectionId = sectionHasContent[section] ? section : 'overview';
 
   return (
-    <div className="flex flex-col md:flex-row h-full bg-white/75">
-      {/* Section navigation */}
+    <div
+      style={{ containerType: 'size', containerName: 'profile' }}
+      className="h-full min-h-0 min-w-0 overflow-hidden bg-white/75"
+    >
+      {/* Descendant of `profile` container so @[640px]/profile:flex-row actually matches */}
+      <div className="flex flex-col @[640px]/profile:flex-row items-stretch h-full min-h-0 min-w-0">
+      {/* Section navigation: horizontal bar in compact/mobile windows, full-height sidebar when room allows */}
       <nav
         aria-label="Profile sections"
-        className="md:w-56 shrink-0 border-b md:border-b-0 md:border-r border-slate-200/80 bg-white/60 px-3 py-2.5 md:p-4 flex md:flex-col gap-1 overflow-x-auto os-scroll"
+        className="self-stretch min-h-0 @[640px]/profile:h-full @[640px]/profile:w-[164px] @[840px]/profile:w-[196px] @[1040px]/profile:w-[216px] shrink-0 border-b @[640px]/profile:border-b-0 @[640px]/profile:border-r border-slate-200/80 bg-white/60 px-2.5 py-2 @[640px]/profile:p-2.5 @[840px]/profile:p-3.5 @[1040px]/profile:p-4 flex flex-row @[640px]/profile:flex-col gap-1 overflow-x-auto @[640px]/profile:overflow-x-visible @[640px]/profile:overflow-y-auto os-scroll"
       >
-        <div className="hidden md:block px-2.5 pb-2 mb-1 border-b border-slate-200/75">
+        <div className="hidden @[640px]/profile:block px-2.5 pb-2 mb-1 border-b border-slate-200/75">
           <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
             Profile
-          </div>
-          <div className="text-xs font-medium text-[#0F172A] truncate mt-0.5">
-            {profile.alias}
           </div>
         </div>
 
@@ -198,7 +200,7 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
               key={item.id}
               type="button"
               onClick={() => setSection(item.id)}
-              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 text-left ${
+              className={`flex items-center gap-2 @[840px]/profile:gap-2.5 px-2.5 @[840px]/profile:px-3 py-1.5 @[640px]/profile:py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 text-left ${
                 active
                   ? 'bg-[#2563EB]/10 text-[#2563EB]'
                   : 'text-slate-600 hover:bg-slate-100/80 hover:text-[#0F172A]'
@@ -211,31 +213,23 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
         })}
       </nav>
 
-      {/* Active section */}
-      <div className="flex-1 min-w-0 overflow-y-auto os-scroll p-6 sm:p-8 select-text @container">
+      {/* Active section: separate scroll container from padded descendant so @container/content padding matches */}
+      <div className="@container/content flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden os-scroll select-text">
+        <div className="w-full px-4 py-4 @[480px]/content:px-5 @[480px]/content:py-4 @[580px]/content:px-6 @[580px]/content:py-5 @[680px]/content:px-7 @[680px]/content:py-6 @[860px]/content:px-8 @[860px]/content:py-6">
         {activeSection === 'overview' && (() => {
           const nameParts = splitDisplayName(profile.fullName);
           const formattedLocation = formatLocationLabel(profile.locationLabel);
-          const showAliasChip = Boolean(
-            profile.alias?.trim() && profile.alias.trim() !== profile.fullName.trim()
-          );
           const domainSummary = deriveDomainSummary(specialties.map((s) => s.title));
           const safePrimaryMailto = sanitizeMailtoHref(contactInfo.primaryEmail);
 
           return (
-            <div className="max-w-5xl mx-auto w-full @2xl:px-1 @3xl:px-3 @3xl:py-2">
-              {/* Split-screen editorial hero */}
-              <div className="grid grid-cols-1 @2xl:grid-cols-12 gap-7 @2xl:gap-8 @3xl:gap-10 items-center">
-                {/* Left Column: Editorial Copy & Actions */}
-                <div className="order-2 @2xl:order-1 @2xl:col-span-7 min-w-0 space-y-5">
-                  <div className="space-y-3">
-                    {profile.philosophy?.trim() && (
-                      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#2563EB]">
-                        {profile.philosophy}
-                      </p>
-                    )}
-
-                    <h2 className="font-display text-3xl @md:text-4xl @3xl:text-5xl font-bold tracking-tight leading-[1.06] text-[#0F172A]">
+            <div className="max-w-5xl mx-auto w-full @[860px]/content:px-2">
+              {/* Balanced profile hero: stacked when narrow, top-aligned side-by-side when content panel >= 580px */}
+              <div className="grid grid-cols-1 gap-5 @[580px]/content:grid-cols-[minmax(0,1fr)_196px] @[580px]/content:gap-6 @[680px]/content:grid-cols-[minmax(0,1fr)_240px] @[680px]/content:gap-8 @[860px]/content:grid-cols-[minmax(0,1fr)_288px] @[860px]/content:gap-10 items-start">
+                {/* Left Column: Introduction & Actions */}
+                <div className="@container/hero-copy order-2 @[580px]/content:order-1 @[580px]/content:pt-0.5 @[680px]/content:pt-1 min-w-0 space-y-4 @[680px]/content:space-y-5">
+                  <div className="space-y-2.5">
+                    <h2 className="font-display text-[clamp(1.5rem,7.2cqi,2.5rem)] font-bold tracking-tight leading-[1.08] text-[#0F172A] text-balance break-words">
                       <span>{nameParts.first}</span>
                       {nameParts.rest && (
                         <>
@@ -246,21 +240,24 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
                     </h2>
 
                     {profile.headline?.trim() && (
-                      <p className="text-base @3xl:text-lg font-medium text-slate-600 leading-snug">
+                      <p className="text-[15px] @[680px]/content:text-base @[860px]/content:text-lg font-medium text-slate-700 leading-snug">
                         {profile.headline}
                       </p>
                     )}
 
-                    {formattedLocation && (
-                      <div className="pt-0.5">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-slate-200/80 px-3 py-1 text-xs font-medium text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-                          <MapPin
-                            size={12}
-                            className="text-[#2563EB] shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span>{formattedLocation}</span>
-                        </span>
+                    {(domainSummary || formattedLocation) && (
+                      <div className="space-y-1.5 pt-0.5 text-xs text-slate-500 leading-relaxed">
+                        {domainSummary && <p>{domainSummary}</p>}
+                        {formattedLocation && (
+                          <p className="inline-flex items-center gap-1.5">
+                            <MapPin
+                              size={12}
+                              className="text-[#2563EB] shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span>{formattedLocation}</span>
+                          </p>
+                        )}
                       </div>
                     )}
                   </div>
@@ -294,23 +291,23 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
                     </button>
                   )}
 
-                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <div className="flex flex-wrap items-center gap-2.5 @[680px]/content:gap-3 pt-1">
                     <button
                       type="button"
                       onClick={() => onOpenApp('contact')}
-                      className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors"
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] px-4 py-2 @[680px]/content:px-5 @[680px]/content:py-2.5 text-xs @[680px]/content:text-sm font-medium text-white shadow-sm transition-colors"
                     >
-                      <Mail size={15} aria-hidden="true" />
+                      <Mail size={14} aria-hidden="true" />
                       <span>Get in touch</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => onOpenApp('projects')}
-                      className="inline-flex items-center gap-2 rounded-xl bg-white border border-slate-200 hover:border-slate-300 px-5 py-2.5 text-sm font-medium text-slate-900 transition-colors"
+                      className="inline-flex items-center gap-2 rounded-xl bg-white border border-slate-200 hover:border-slate-300 px-4 py-2 @[680px]/content:px-5 @[680px]/content:py-2.5 text-xs @[680px]/content:text-sm font-medium text-slate-900 transition-colors"
                     >
                       <span>View my work</span>
-                      <ArrowUpRight size={15} aria-hidden="true" />
+                      <ArrowUpRight size={14} aria-hidden="true" />
                     </button>
 
                     {cvLink && (
@@ -318,9 +315,9 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
                         href={cvLink.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 rounded-xl bg-white border border-slate-200 hover:border-slate-300 px-5 py-2.5 text-sm font-medium text-slate-900 transition-colors"
+                        className="inline-flex items-center gap-2 rounded-xl bg-white border border-slate-200 hover:border-slate-300 px-4 py-2 @[680px]/content:px-5 @[680px]/content:py-2.5 text-xs @[680px]/content:text-sm font-medium text-slate-900 transition-colors"
                       >
-                        <Download size={15} aria-hidden="true" />
+                        <Download size={14} aria-hidden="true" />
                         <span>Download CV</span>
                       </a>
                     )}
@@ -328,7 +325,7 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
                     {safePrimaryMailto && (
                       <a
                         href={safePrimaryMailto}
-                        className="text-sm text-slate-500 hover:text-[#2563EB] hover:underline underline-offset-4 transition-colors"
+                        className="text-xs @[680px]/content:text-sm text-slate-500 hover:text-[#2563EB] hover:underline underline-offset-4 transition-colors break-all"
                       >
                         {contactInfo.primaryEmail}
                       </a>
@@ -336,51 +333,22 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
                   </div>
                 </div>
 
-                {/* Right Column: Tall Framed Portrait Card */}
-                <div className="order-1 @2xl:order-2 @2xl:col-span-5 flex justify-center @2xl:justify-end">
-                  <div className="relative rounded-3xl overflow-hidden border-2 border-white shadow-[0_24px_60px_-20px_rgba(15,23,42,0.22)] bg-slate-100 aspect-[4/5] max-h-[300px] @2xl:max-h-[430px] w-full max-w-[260px] @2xl:max-w-[360px]">
+                {/* Right Column (or top centered when stacked): Clean Framed Portrait */}
+                <div className="order-1 @[580px]/content:order-2 flex justify-center @[580px]/content:justify-end">
+                  <div className="relative rounded-3xl overflow-hidden border-2 border-white shadow-[0_24px_60px_-20px_rgba(15,23,42,0.22)] bg-slate-100 aspect-[4/5] w-[min(100%,max(120px,calc(100cqh*0.34)))] @[580px]/content:w-[min(100%,max(144px,calc((100cqh-80px)*0.8)))] max-w-[168px] @[360px]/content:max-w-[180px] @[480px]/content:max-w-[204px] @[580px]/content:max-w-[196px] @[680px]/content:max-w-[240px] @[860px]/content:max-w-[288px]">
                     <AvatarImage
                       src={sanitizeMediaSrc(avatarAsset?.url)}
                       alt={avatarAsset?.alt}
                       name={displayName}
-                      className="w-full h-full text-5xl @2xl:text-6xl [&_img]:object-top"
+                      className="w-full h-full text-4xl @[580px]/content:text-5xl @[860px]/content:text-6xl [&_img]:object-top"
                     />
-
-                    {(showAliasChip || domainSummary) && (
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-slate-900/20 via-slate-900/5 to-transparent"
-                      />
-                    )}
-
-                    {(showAliasChip || domainSummary) && (
-                      <div className="pointer-events-none absolute inset-x-3.5 bottom-3.5 flex flex-col items-start gap-1.5">
-                        {showAliasChip && (
-                          <div className="inline-flex items-center gap-1.5 bg-white/85 backdrop-blur-md border border-white/80 text-slate-800 text-xs font-medium rounded-lg px-3 py-1.5 shadow-sm max-w-full">
-                            <span className="text-slate-500 font-normal shrink-0">Known as</span>
-                            <span className="font-semibold text-[#0F172A] truncate">
-                              {profile.alias}
-                            </span>
-                          </div>
-                        )}
-                        {domainSummary && (
-                          <div className="inline-flex items-center gap-2 bg-white/85 backdrop-blur-md border border-white/80 text-slate-800 text-[11px] font-medium rounded-lg px-3 py-1.5 shadow-sm max-w-full">
-                            <span
-                              aria-hidden="true"
-                              className="w-1.5 h-1.5 rounded-full bg-[#2563EB] shrink-0"
-                            />
-                            <span className="truncate">{domainSummary}</span>
-                          </div>
-                        )}
-                      </div>
-                    )}
                   </div>
                 </div>
               </div>
 
               {/* Bottom Row: What I do */}
               {specialties.length > 0 && (
-                <div className="border-t border-slate-200/80 pt-5 mt-8">
+                <div className="border-t border-slate-200/80 pt-4 mt-6 @[680px]/content:mt-7">
                   <h3 className="text-sm font-semibold text-slate-900 mb-3">What I do</h3>
                   <div className="flex flex-wrap gap-2.5">
                     {specialties.map((spec) => {
@@ -432,7 +400,7 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
                       View all builds
                     </button>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 @[560px]/content:grid-cols-2 gap-3">
                     {featuredProjects.map((project) => (
                       <button
                         key={project.id}
@@ -474,18 +442,15 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
                 My story
               </h2>
               <p className="text-xs text-slate-500 mt-1">
-                Identity narrative and guiding principles
+                Background and experience
               </p>
             </div>
 
-            <blockquote className="p-5 rounded-xl border border-[#2563EB]/20 bg-[#F8FAFF] space-y-1.5">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#2563EB]">
-                Guiding Principle
-              </div>
-              <p className="font-display text-lg font-semibold text-[#0F172A] tracking-tight">
+            {profile.philosophy?.trim() && (
+              <blockquote className="pl-4 border-l-2 border-slate-300/90 text-sm text-slate-600 leading-relaxed">
                 {profile.philosophy}
-              </p>
-            </blockquote>
+              </blockquote>
+            )}
 
             {profile.biography?.trim() ? (
               <div className="space-y-3 text-[15px] leading-relaxed text-slate-700 whitespace-pre-line max-w-[65ch]">
@@ -507,22 +472,24 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
                 What I do
               </h2>
               <p className="text-sm text-slate-600 mt-1">
-                Each specialty operates as an independent portfolio application inside JEYCYN OS.
+                Core areas of focus. Specialties with available work open directly as portfolio applications.
               </p>
             </div>
 
             <div className="divide-y divide-slate-200/80 border border-slate-200/90 rounded-xl bg-white overflow-hidden">
-              {specialties.map((spec) => (
-                <button
-                  key={spec.id}
-                  type="button"
-                  onClick={() => onOpenApp(spec.appId)}
-                  className="w-full flex items-start justify-between gap-4 px-4 py-4 hover:bg-slate-50/90 transition-colors text-left group"
-                >
+              {specialties.map((spec) => {
+                const canOpen = openableAppIds.has(spec.appId);
+                const content = (
                   <div className="flex items-start gap-3.5 min-w-0">
                     <AppIconGlyph appId={spec.appId} size="sm" />
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[#0F172A] group-hover:text-[#2563EB] transition-colors">
+                      <div
+                        className={`text-sm font-semibold transition-colors ${
+                          canOpen
+                            ? 'text-[#0F172A] group-hover:text-[#2563EB]'
+                            : 'text-slate-700'
+                        }`}
+                      >
                         {spec.title}
                       </div>
                       <div className="text-xs text-slate-600 mt-0.5">{spec.summary}</div>
@@ -533,12 +500,31 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
                       )}
                     </div>
                   </div>
-                  <ArrowUpRight
-                    size={15}
-                    className="text-slate-400 group-hover:text-[#2563EB] shrink-0 mt-1 transition-colors"
-                  />
-                </button>
-              ))}
+                );
+
+                return canOpen ? (
+                  <button
+                    key={spec.id}
+                    type="button"
+                    onClick={() => onOpenApp(spec.appId)}
+                    className="w-full flex items-start justify-between gap-4 px-4 py-4 hover:bg-slate-50/90 transition-colors text-left group"
+                  >
+                    {content}
+                    <ArrowUpRight
+                      size={15}
+                      className="text-slate-400 group-hover:text-[#2563EB] shrink-0 mt-1 transition-colors"
+                      aria-hidden="true"
+                    />
+                  </button>
+                ) : (
+                  <div
+                    key={spec.id}
+                    className="w-full flex items-start justify-between gap-4 px-4 py-4 bg-white/70 text-left"
+                  >
+                    {content}
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
@@ -665,9 +651,9 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
                     key={ch.id}
                     className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
                   >
-                    <div>
-                      <div className="text-xs font-semibold text-[#0F172A]">{ch.label}</div>
-                      <div className="text-xs text-slate-500">{ch.value}</div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-[#0F172A] truncate">{ch.label}</div>
+                      <div className="text-xs text-slate-500 break-all">{ch.value}</div>
                     </div>
                     {(() => {
                       const safeHref = sanitizeChannelHref(ch.href);
@@ -695,9 +681,9 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
                       key={link.id}
                       className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
                     >
-                      <div>
-                        <div className="text-xs font-semibold text-[#0F172A]">{link.label}</div>
-                        <div className="text-xs text-slate-500">{link.handleOrDomain}</div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-[#0F172A] truncate">{link.label}</div>
+                        <div className="text-xs text-slate-500 break-all">{link.handleOrDomain}</div>
                       </div>
                       <a
                         href={safeUrl}
@@ -730,6 +716,8 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
             </div>
           </div>
         )}
+        </div>
+      </div>
       </div>
     </div>
   );

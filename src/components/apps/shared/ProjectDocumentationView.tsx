@@ -6,11 +6,21 @@ import {
   ExternalLink,
   FileText,
   GitBranch,
+  Mail,
 } from 'lucide-react';
 import { useContent } from '../../../cms/ContentContext';
 import { MediaAssetRecord, ProjectRecord } from '../../../cms/schema';
 import { sanitizeHttpUrl, sanitizeMediaSrc } from '../../../cms/validation';
+import { useOptionalSystem } from '../../../os/SystemContext';
 import { MediaGallery } from './MediaGallery';
+
+const GLANCE_FULL_MAX_CHARS = 220;
+const GLANCE_FULL_MAX_LINES = 3;
+
+function isGlanceComplete(text?: string): boolean {
+  if (!text) return false;
+  return text.length <= GLANCE_FULL_MAX_CHARS && text.split(/\r?\n/).length <= GLANCE_FULL_MAX_LINES;
+}
 
 interface ProjectDocumentationViewProps {
   project: ProjectRecord;
@@ -24,10 +34,13 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
   onBack,
 }) => {
   const { repository } = useContent();
+  const system = useOptionalSystem();
   const doc = repository.getProjectDocumentation(project.id);
   const specialty = repository
     .getSpecialties()
     .find((s) => s.id === project.specialtyId || s.appId === project.appId);
+  const canOpenContact =
+    Boolean(system) && repository.getDesktopApps().some((app) => app.appId === 'contact');
 
   const [copiedSnippetId, setCopiedSnippetId] = useState<string | null>(null);
 
@@ -113,7 +126,7 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
       </div>
 
       {/* Monograph Body */}
-      <article className="flex-1 overflow-y-auto os-scroll p-6 sm:p-8 select-text">
+      <article className="flex-1 overflow-y-auto os-scroll p-4 sm:p-6 md:p-8 select-text">
         <div className="max-w-3xl space-y-8">
           <header className="space-y-3 pb-6 border-b border-slate-200/80">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-[#2563EB]">
@@ -160,48 +173,75 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
             )}
           </header>
 
-          {[problemText, overviewText, resultsText].filter(Boolean).length >= 2 && (
-            <section aria-label="Case study at a glance" className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {(
-                [
-                  ['The problem', problemText],
-                  ['What I built', overviewText],
-                  ['The result', resultsText],
-                ] as const
-              )
-                .filter(([, text]) => Boolean(text))
-                .map(([label, text]) => (
-                  <div key={label} className="rounded-xl border border-slate-200/90 bg-white p-4 space-y-1.5">
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-[#2563EB]">
-                      {label}
-                    </div>
-                    <p className="text-[13px] leading-relaxed text-slate-700 line-clamp-5">{text}</p>
-                  </div>
-                ))}
-            </section>
-          )}
+          {(() => {
+            const candidateGlanceItems: Array<readonly [string, string | undefined]> = [
+              ['The problem', problemText],
+              ['What I built', overviewText],
+              ['The result', resultsText],
+            ];
+            const glanceItems = candidateGlanceItems.filter(
+              (entry): entry is readonly [string, string] => Boolean(entry[1])
+            );
+            const showGlance = glanceItems.length >= 2;
+            const showFullOverview =
+              Boolean(overviewText) && !(showGlance && isGlanceComplete(overviewText));
+            const showFullProblem =
+              Boolean(problemText) && !(showGlance && isGlanceComplete(problemText));
 
-          {overviewText && (
-            <section className="space-y-2.5">
-              <h2 className="font-display text-base font-semibold text-[#0F172A]">
-                About this project
-              </h2>
-              <p className="text-[15px] leading-relaxed text-slate-700 max-w-[68ch] whitespace-pre-line">
-                {overviewText}
-              </p>
-            </section>
-          )}
+            return (
+              <>
+                {showGlance && (
+                  <section
+                    aria-label="Case study at a glance"
+                    className="grid grid-cols-1 md:grid-cols-3 gap-3"
+                  >
+                    {glanceItems.map(([label, text]) => {
+                      const fitsFull = isGlanceComplete(text);
+                      return (
+                        <div
+                          key={label}
+                          className="rounded-xl border border-slate-200/90 bg-white p-4 space-y-1.5"
+                        >
+                          <div className="text-[11px] font-semibold uppercase tracking-wider text-[#2563EB]">
+                            {label}
+                          </div>
+                          <p
+                            className={`text-[13px] leading-relaxed text-slate-700 whitespace-pre-line ${
+                              fitsFull ? '' : 'line-clamp-5'
+                            }`}
+                          >
+                            {text}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </section>
+                )}
 
-          {problemText && (
-            <section className="space-y-2.5">
-              <h2 className="font-display text-base font-semibold text-[#0F172A]">
-                The problem
-              </h2>
-              <p className="text-[15px] leading-relaxed text-slate-700 max-w-[68ch] whitespace-pre-line">
-                {problemText}
-              </p>
-            </section>
-          )}
+                {showFullOverview && (
+                  <section className="space-y-2.5">
+                    <h2 className="font-display text-base font-semibold text-[#0F172A]">
+                      About this project
+                    </h2>
+                    <p className="text-[15px] leading-relaxed text-slate-700 max-w-[68ch] whitespace-pre-line">
+                      {overviewText}
+                    </p>
+                  </section>
+                )}
+
+                {showFullProblem && (
+                  <section className="space-y-2.5">
+                    <h2 className="font-display text-base font-semibold text-[#0F172A]">
+                      The problem
+                    </h2>
+                    <p className="text-[15px] leading-relaxed text-slate-700 max-w-[68ch] whitespace-pre-line">
+                      {problemText}
+                    </p>
+                  </section>
+                )}
+              </>
+            );
+          })()}
 
           {objectives.length > 0 && (
             <section className="space-y-2.5">
@@ -246,7 +286,8 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
                 Hardware Components
               </h2>
               <div className="border border-slate-200/90 rounded-xl overflow-hidden bg-white">
-                <table className="w-full text-left text-xs">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
                   <thead className="bg-slate-50 border-b border-slate-200/80 text-slate-600">
                     <tr>
                       <th className="py-2.5 px-4 font-semibold">Component</th>
@@ -267,7 +308,8 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                  </table>
+                </div>
               </div>
             </section>
           )}
@@ -444,6 +486,30 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
                 and outcomes) will appear here once added.
               </span>
             </div>
+          )}
+
+          {canOpenContact && system && (
+            <section
+              aria-label="Start a conversation"
+              className="pt-6 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
+            >
+              <div className="space-y-1">
+                <h2 className="font-display text-sm font-semibold text-[#0F172A]">
+                  Have a similar project in mind?
+                </h2>
+                <p className="text-xs text-slate-600">
+                  Reach out through Contact to discuss scope, architecture or collaboration.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => system.openWithIntent({ appId: 'contact' })}
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[40px] px-4 py-2 rounded-xl bg-[#2563EB] text-white text-xs font-semibold hover:bg-[#1D4ED8] transition-colors shadow-sm shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/45 focus-visible:ring-offset-1"
+              >
+                <Mail size={14} aria-hidden="true" />
+                <span>Discuss a similar project</span>
+              </button>
+            </section>
           )}
         </div>
       </article>

@@ -139,13 +139,13 @@ export const ProjectsApp: React.FC = () => {
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {availableTechnologies.length > 0 && (
               <select
                 value={technologyFilter}
                 onChange={(e) => setTechnologyFilter(e.target.value)}
                 aria-label="Filter by technology"
-                className="px-2.5 py-2 text-xs rounded-lg border border-slate-200 bg-white text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/25"
+                className="min-w-0 max-w-full flex-1 sm:flex-initial px-2.5 py-2 text-xs rounded-lg border border-slate-200 bg-white text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/25"
               >
                 <option value="all">All Technologies</option>
                 {availableTechnologies.map((tech) => (
@@ -160,7 +160,7 @@ export const ProjectsApp: React.FC = () => {
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as 'featured' | 'title')}
               aria-label="Sort projects"
-              className="px-2.5 py-2 text-xs rounded-lg border border-slate-200 bg-white text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/25"
+              className="min-w-0 max-w-full flex-1 sm:flex-initial px-2.5 py-2 text-xs rounded-lg border border-slate-200 bg-white text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/25"
             >
               <option value="featured">Featured First</option>
               <option value="title">Title A–Z</option>
@@ -169,7 +169,7 @@ export const ProjectsApp: React.FC = () => {
         </div>
 
         {/* Specialty Tabs */}
-        <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
+        <div className="flex items-center gap-1 overflow-x-auto os-scroll pb-0.5">
           <button
             type="button"
             onClick={() => setSpecialtyFilter('all')}
@@ -199,7 +199,7 @@ export const ProjectsApp: React.FC = () => {
       </div>
 
       {/* Library Grid */}
-      <div className="flex-1 overflow-y-auto os-scroll p-6 sm:p-8 select-text">
+      <div className="flex-1 overflow-y-auto os-scroll p-4 sm:p-6 md:p-8 select-text">
         <div className="max-w-4xl space-y-5">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">

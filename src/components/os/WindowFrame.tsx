@@ -1,4 +1,4 @@
-import React, { useId, useRef } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Maximize2, Minimize2, Minus, X } from 'lucide-react';
 import { useContent } from '../../cms/ContentContext';
@@ -54,6 +54,20 @@ export const WindowFrame: React.FC<WindowFrameProps> = ({
     origWidth: number;
     origHeight: number;
   } | null>(null);
+
+  const [viewport, setViewport] = useState(() =>
+    typeof window !== 'undefined'
+      ? { width: window.innerWidth, height: window.innerHeight }
+      : { width: 1280, height: 800 }
+  );
+
+  useEffect(() => {
+    const handleResize = () => {
+      setViewport({ width: window.innerWidth, height: window.innerHeight });
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   if (!appConfig) return null;
 
@@ -113,12 +127,14 @@ export const WindowFrame: React.FC<WindowFrameProps> = ({
     if (!resizeRef.current) return;
     const dx = e.clientX - resizeRef.current.startX;
     const dy = e.clientY - resizeRef.current.startY;
-    const maxW = window.innerWidth - windowState.position.x - 12;
-    const maxH = window.innerHeight - bottomReserved - windowState.position.y - 12;
+    const maxW = Math.max(1, window.innerWidth - Math.max(0, windowState.position.x) - 12);
+    const maxH = Math.max(1, window.innerHeight - bottomReserved - Math.max(topBoundary, windowState.position.y) - 12);
+    const minW = Math.min(MIN_WINDOW_WIDTH, maxW);
+    const minH = Math.min(MIN_WINDOW_HEIGHT, maxH);
 
     onUpdateSize(windowState.id, {
-      width: Math.min(Math.max(MIN_WINDOW_WIDTH, resizeRef.current.origWidth + dx), maxW),
-      height: Math.min(Math.max(MIN_WINDOW_HEIGHT, resizeRef.current.origHeight + dy), maxH),
+      width: Math.min(Math.max(minW, resizeRef.current.origWidth + dx), maxW),
+      height: Math.min(Math.max(minH, resizeRef.current.origHeight + dy), maxH),
     });
   };
 
@@ -135,7 +151,14 @@ export const WindowFrame: React.FC<WindowFrameProps> = ({
 
   const isMax = windowState.isMaximized;
   const maxTop = taskbarPosition === 'top' ? taskbarHeight : 0;
-  const floatingTop = Math.max(topBoundary, windowState.position.y);
+  const floatingMaxWidth = Math.max(280, viewport.width - 24);
+  const floatingMaxHeight = Math.max(220, viewport.height - taskbarHeight - 20);
+  const effectiveWidth = Math.min(windowState.size.width, floatingMaxWidth);
+  const effectiveHeight = Math.min(windowState.size.height, floatingMaxHeight);
+  const maxFloatingLeft = Math.max(12, viewport.width - effectiveWidth - 12);
+  const maxFloatingTop = Math.max(topBoundary, viewport.height - bottomReserved - effectiveHeight - 12);
+  const floatingLeft = Math.min(Math.max(12, windowState.position.x), maxFloatingLeft);
+  const floatingTop = Math.min(Math.max(topBoundary, windowState.position.y), maxFloatingTop);
 
   return (
     <motion.section
@@ -154,12 +177,12 @@ export const WindowFrame: React.FC<WindowFrameProps> = ({
       onMouseDown={() => onFocus(windowState.id)}
       style={{
         zIndex: windowState.zIndex,
-        left: isMax ? 0 : windowState.position.x,
+        left: isMax ? 0 : floatingLeft,
         top: isMax ? maxTop : floatingTop,
-        width: isMax ? '100%' : windowState.size.width,
-        height: isMax ? `calc(100vh - ${taskbarHeight}px)` : windowState.size.height,
+        width: isMax ? '100%' : effectiveWidth,
+        height: isMax ? `calc(100dvh - ${taskbarHeight}px)` : effectiveHeight,
         maxWidth: isMax ? '100%' : 'calc(100vw - 24px)',
-        maxHeight: isMax ? `calc(100vh - ${taskbarHeight}px)` : `calc(100vh - ${taskbarHeight + 20}px)`,
+        maxHeight: isMax ? `calc(100dvh - ${taskbarHeight}px)` : `calc(100dvh - ${taskbarHeight + 20}px)`,
         pointerEvents: windowState.isMinimized ? 'none' : 'auto',
         visibility: windowState.isMinimized ? 'hidden' : 'visible',
       }}
@@ -196,7 +219,11 @@ export const WindowFrame: React.FC<WindowFrameProps> = ({
               {appConfig.title}
             </h2>
             <span className="hidden sm:inline text-xs text-slate-400 truncate">
-              {appConfig.subtitle}
+              {appConfig.appId === 'profile' &&
+              (!appConfig.subtitle?.trim() ||
+                /^(identity,\s*biography|about me,\s*my story)/i.test(appConfig.subtitle.trim()))
+                ? 'About Jeffbyron'
+                : appConfig.subtitle}
             </span>
           </div>
         </div>

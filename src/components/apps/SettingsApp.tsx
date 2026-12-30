@@ -210,7 +210,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
       </nav>
 
       {/* Active Category Panel */}
-      <div className="os-density-pad flex-1 min-w-0 overflow-y-auto os-scroll p-6 sm:p-8">
+      <div className="os-density-pad flex-1 min-w-0 overflow-y-auto os-scroll p-4 sm:p-6 md:p-8">
         <div className="os-density-stack max-w-2xl space-y-6">
           {activeSettingsTab === 'appearance' && (
             <>
@@ -263,7 +263,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   System Accent Colour
                 </h3>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
                   {ACCENT_SWATCHES.map((swatch) => {
                     const selected = preferences.accentColor === swatch.id;
                     return (
@@ -297,7 +297,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Interface Density
                 </h3>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {(
                     [
                       { id: 'comfortable', label: 'Comfortable (Default)', desc: 'Balanced editorial spacing' },
@@ -436,7 +436,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Icon Arrangement
                 </h3>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {(
                     [
                       {
@@ -524,7 +524,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                   <button
                     type="button"
                     onClick={handleResetDesktop}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium border border-slate-200 bg-white text-[#0F172A] hover:border-[#2563EB]/40"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium border border-slate-200 bg-white text-[#0F172A] hover:border-[#2563EB]/40"
                   >
                     <RotateCcw size={13} />
                     Reset Desktop Icons &amp; Folders
@@ -549,7 +549,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Taskbar Position
                 </h3>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {(
                     [
                       { id: 'bottom', label: 'Bottom Edge (Default)' },
@@ -686,7 +686,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                 <button
                   type="button"
                   onClick={handleClearWindowGeometry}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium border border-slate-200 bg-white text-[#0F172A] hover:border-[#2563EB]/40"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium border border-slate-200 bg-white text-[#0F172A] hover:border-[#2563EB]/40"
                 >
                   <Trash2 size={13} />
                   Clear Saved Window Positions
@@ -779,7 +779,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                 <button
                   type="button"
                   onClick={() => void refreshSystemStatus(true)}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium bg-[#2563EB] text-white hover:bg-[#1D4ED8]"
                 >
                   <RefreshCw size={13} />
                   Run System Check Notification
@@ -787,7 +787,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                 <button
                   type="button"
                   onClick={clearNotifications}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:border-rose-300 hover:text-rose-700"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:border-rose-300 hover:text-rose-700"
                 >
                   <Trash2 size={13} />
                   Clear Notification History ({notifications.length})
@@ -818,7 +818,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Max Results Per Category Group
                 </h3>
-                <div className="grid grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {[3, 5, 8, 10].map((limit) => (
                     <button
                       key={limit}
@@ -846,7 +846,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                 <button
                   type="button"
                   onClick={clearSearchHistory}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:border-rose-300 hover:text-rose-700"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:border-rose-300 hover:text-rose-700"
                 >
                   <Trash2 size={13} />
                   Clear Local Search History ({searchHistory.length})
@@ -899,7 +899,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Typography Scale
                 </h3>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {(
                     [
                       { id: 'standard', label: 'Standard (100%)' },
@@ -1040,7 +1040,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                   type="button"
                   onClick={() => void refreshSystemStatus(true)}
                   disabled={pendingOperationsCount > 0}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium bg-[#2563EB] text-white hover:bg-[#1D4ED8] disabled:opacity-50"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium bg-[#2563EB] text-white hover:bg-[#1D4ED8] disabled:opacity-50"
                 >
                   <RefreshCw size={13} className={pendingOperationsCount > 0 ? 'animate-spin' : ''} />
                   Check Server &amp; Content Status
@@ -1048,7 +1048,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                 <button
                   type="button"
                   onClick={onReplayBoot}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium border border-slate-200 bg-white text-[#0F172A] hover:border-[#2563EB]/40"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium border border-slate-200 bg-white text-[#0F172A] hover:border-[#2563EB]/40"
                 >
                   Replay Startup Sequence
                 </button>

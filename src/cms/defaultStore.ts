@@ -173,7 +173,7 @@ const INITIAL_DESKTOP_APPS: DesktopAppConfigRecord[] = [
     appId: 'profile',
     title: 'My Profile',
     shortLabel: 'My Profile',
-    subtitle: 'About me, my story and what I do',
+    subtitle: 'About Jeffbyron',
     category: 'identity',
     order: 1,
     enabled: true,

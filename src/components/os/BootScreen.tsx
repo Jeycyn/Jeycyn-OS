@@ -18,13 +18,13 @@ export const BootScreen: React.FC<BootScreenProps> = ({ onComplete }) => {
 
   useEffect(() => {
     if (prefersReducedMotion) {
-      const quickExit = window.setTimeout(() => onComplete(), 450);
+      const quickExit = window.setTimeout(() => onComplete(), 300);
       return () => window.clearTimeout(quickExit);
     }
 
-    const t1 = window.setTimeout(() => setStage('welcoming'), 650);
-    const t2 = window.setTimeout(() => setStage('exiting'), 1450);
-    const t3 = window.setTimeout(() => onComplete(), 1850);
+    const t1 = window.setTimeout(() => setStage('welcoming'), 350);
+    const t2 = window.setTimeout(() => setStage('exiting'), 900);
+    const t3 = window.setTimeout(() => onComplete(), 1150);
 
     return () => {
       window.clearTimeout(t1);
@@ -48,7 +48,7 @@ export const BootScreen: React.FC<BootScreenProps> = ({ onComplete }) => {
     <motion.div
       initial={{ opacity: 1 }}
       animate={{ opacity: stage === 'exiting' ? 0 : 1 }}
-      transition={{ duration: prefersReducedMotion ? 0.15 : 0.38, ease: [0.16, 1, 0.3, 1] }}
+      transition={{ duration: prefersReducedMotion ? 0.15 : 0.25, ease: [0.16, 1, 0.3, 1] }}
       className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#F6F8FB] text-[#0F172A] px-6"
       role="status"
       aria-live="polite"
@@ -67,7 +67,7 @@ export const BootScreen: React.FC<BootScreenProps> = ({ onComplete }) => {
         <motion.div
           initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.94, y: 6 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
           className="mb-7 flex items-center justify-center w-16 h-16 rounded-[20px] bg-white border border-slate-200/90 shadow-[0_18px_40px_-14px_rgba(15,23,42,0.12)]"
         >
           <JeycynOSMark size={32} className="text-[#0F172A]" />
@@ -76,7 +76,7 @@ export const BootScreen: React.FC<BootScreenProps> = ({ onComplete }) => {
         <motion.h1
           initial={prefersReducedMotion ? false : { opacity: 0, y: 5 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.38, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 0.3, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
           className="font-display text-2xl sm:text-3xl font-semibold tracking-[0.14em] text-[#0F172A]"
         >
           JEYCYN OS
@@ -85,7 +85,7 @@ export const BootScreen: React.FC<BootScreenProps> = ({ onComplete }) => {
         <motion.p
           initial={prefersReducedMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
-          transition={{ duration: 0.35, delay: 0.16 }}
+          transition={{ duration: 0.28, delay: 0.1 }}
           className="mt-2.5 text-xs tracking-[0.22em] font-medium text-slate-500"
         >
           {profile.philosophy}
@@ -96,23 +96,23 @@ export const BootScreen: React.FC<BootScreenProps> = ({ onComplete }) => {
           <motion.div
             initial={{ scaleX: prefersReducedMotion ? 1 : 0 }}
             animate={{ scaleX: stage === 'initializing' ? 0.55 : 1 }}
-            transition={{ duration: prefersReducedMotion ? 0.1 : 0.72, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: prefersReducedMotion ? 0.1 : 0.45, ease: [0.16, 1, 0.3, 1] }}
             style={{ transformOrigin: 'left center' }}
             className="h-full w-full bg-[#2563EB]"
           />
         </div>
 
-        <div className="mt-4 h-6 flex items-center justify-center">
+        <div className="mt-4 min-h-6 flex items-center justify-center">
           <motion.span
             key={stage === 'initializing' ? 'init' : 'welcome'}
             initial={prefersReducedMotion ? false : { opacity: 0, y: 3 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             className="text-sm text-slate-600 font-normal"
           >
             {stage === 'initializing'
-              ? 'Preparing workspace…'
-              : `Welcome, ${profile.fullName}`}
+              ? 'Loading portfolio…'
+              : `Welcome to ${profile.fullName}'s portfolio`}
           </motion.span>
         </div>
 

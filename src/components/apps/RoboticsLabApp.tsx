@@ -96,7 +96,7 @@ export const RoboticsLabApp: React.FC = () => {
     <div className="flex flex-col h-full bg-white/75">
       {/* Robotics Workbench Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 sm:px-6 py-3.5 border-b border-slate-200/80 bg-white/60 shrink-0">
-        <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100/90 overflow-x-auto">
+        <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100/90 max-w-full overflow-x-auto os-scroll">
           {(
             [
               { id: 'prototypes', label: 'Prototypes & Builds', icon: Wrench },
@@ -129,7 +129,7 @@ export const RoboticsLabApp: React.FC = () => {
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 overflow-y-auto os-scroll p-6 sm:p-8 select-text">
+      <div className="flex-1 overflow-y-auto os-scroll p-4 sm:p-6 md:p-8 select-text">
         <div className="max-w-3xl space-y-6">
           <header className="flex items-start gap-4 pb-5 border-b border-slate-200/80">
             <AppIconGlyph appId="robotics-lab" size="md" />
@@ -224,7 +224,8 @@ export const RoboticsLabApp: React.FC = () => {
                 />
               ) : (
                 <div className="border border-slate-200/90 rounded-xl overflow-hidden bg-white">
-                  <table className="w-full text-left text-xs">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
                     <thead className="bg-slate-50 border-b border-slate-200/80 text-slate-600">
                       <tr>
                         <th className="py-2.5 px-4 font-semibold">Component</th>
@@ -253,7 +254,8 @@ export const RoboticsLabApp: React.FC = () => {
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                    </table>
+                  </div>
                 </div>
               )}
             </div>

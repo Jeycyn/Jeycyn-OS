@@ -249,11 +249,11 @@ export const ContactLinksWidget: React.FC<ContactLinksWidgetProps> = ({
       className={`os-density-widget-card p-3.5 rounded-2xl border border-white/80 shadow-[0_14px_34px_-16px_rgba(15,23,42,0.14)] ${surfaceClass}`}
     >
       <div className="flex items-center justify-between px-1 mb-2.5">
-        <span className="text-[11px] font-semibold text-slate-500">Contact</span>
+        <span className="text-xs font-semibold text-slate-500">Contact</span>
         <button
           type="button"
           onClick={onOpenContact}
-          className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#2563EB] hover:text-[#1D4ED8] transition-colors"
+          className="inline-flex items-center gap-0.5 text-xs font-medium text-[#2563EB] hover:text-[#1D4ED8] transition-colors"
         >
           <span>Open</span>
           <ArrowUpRight size={12} aria-hidden="true" />
@@ -279,7 +279,7 @@ export const ContactLinksWidget: React.FC<ContactLinksWidgetProps> = ({
                 >
                   <PlatformIcon platform={item.platform} />
                 </div>
-                <span className="text-[10px] font-medium text-[#0F172A] truncate max-w-full">
+                <span className="text-[11px] font-medium text-[#0F172A] truncate max-w-full">
                   {item.label}
                 </span>
               </a>

@@ -332,7 +332,7 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
               ease: [0.16, 1, 0.3, 1],
             }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-[1180px] max-h-[92vh] rounded-3xl border border-sky-400/25 bg-[#0B1730]/92 backdrop-blur-2xl shadow-[0_32px_90px_-20px_rgba(2,6,23,0.65),0_0_50px_-22px_rgba(56,189,248,0.28)] text-white flex flex-col overflow-hidden focus-visible:outline-none"
+            className="relative w-full max-w-[1180px] max-h-[92dvh] rounded-3xl border border-sky-400/25 bg-[#0B1730]/92 backdrop-blur-2xl shadow-[0_32px_90px_-20px_rgba(2,6,23,0.65),0_0_50px_-22px_rgba(56,189,248,0.28)] text-white flex flex-col overflow-hidden focus-visible:outline-none"
           >
             {/* Subtle luminous bottom rim glow */}
             <span
@@ -633,22 +633,22 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
                       activeStory.venueOrIssuer ||
                       activeStory.reachLabel ||
                       activeStory.roleLabel) && (
-                      <dl className="grid grid-cols-3 divide-x divide-white/12 text-left">
-                        <div className="pr-3">
+                      <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-0 divide-y sm:divide-y-0 sm:divide-x divide-white/12 text-left">
+                        <div className="sm:pr-3">
                           <Calendar size={20} className="text-sky-400 mb-2" aria-hidden="true" />
                           <dt className="text-[13px] font-semibold text-white">Date</dt>
                           <dd className="text-[13px] text-white/85 mt-0.5 leading-snug">
                             {activeStory.dateLabel || '—'}
                           </dd>
                         </div>
-                        <div className="px-3">
+                        <div className="pt-3 sm:pt-0 sm:px-3">
                           <MapPin size={20} className="text-sky-400 mb-2" aria-hidden="true" />
                           <dt className="text-[13px] font-semibold text-white">Venue</dt>
                           <dd className="text-[13px] text-white/85 mt-0.5 leading-snug">
                             {activeStory.venueOrIssuer || '—'}
                           </dd>
                         </div>
-                        <div className="pl-3">
+                        <div className="pt-3 sm:pt-0 sm:pl-3">
                           <Users size={20} className="text-sky-400 mb-2" aria-hidden="true" />
                           <dt className="text-[13px] font-semibold text-white">
                             {activeStory.reachLabel ? 'Hosted By / Reach' : 'Hosted By'}
@@ -705,7 +705,7 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
                 type="button"
                 disabled={!hasPrev}
                 onClick={() => handleNavigate(-1)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/25 bg-white/[0.05] hover:bg-white/[0.14] text-sm font-semibold text-white disabled:opacity-35 disabled:hover:bg-white/[0.05] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+                className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-full border border-white/25 bg-white/[0.05] hover:bg-white/[0.14] text-xs sm:text-sm font-semibold text-white disabled:opacity-35 disabled:hover:bg-white/[0.05] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
               >
                 <ArrowLeft size={14} />
                 <span>Previous</span>
@@ -747,28 +747,28 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
               )}
 
               {/* Right: Next (solid blue), Stop Story (crimson-glass), Exit Story (outlined glass) */}
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
                 <button
                   type="button"
                   disabled={!hasNext}
                   onClick={() => handleNavigate(1)}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-sm font-semibold text-white shadow-[0_10px_24px_-8px_rgba(37,99,235,0.85)] disabled:opacity-40 disabled:hover:bg-[#2563EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B1730]"
+                  className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-xs sm:text-sm font-semibold text-white shadow-[0_10px_24px_-8px_rgba(37,99,235,0.85)] disabled:opacity-40 disabled:hover:bg-[#2563EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B1730]"
                 >
                   <span>Next</span>
-                  <ArrowRight size={16} />
+                  <ArrowRight size={15} />
                 </button>
                 <button
                   type="button"
                   onClick={handleStop}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-rose-400/55 bg-rose-500/15 hover:bg-rose-500/30 text-sm font-semibold text-rose-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B1730]"
+                  className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-full border border-rose-400/55 bg-rose-500/15 hover:bg-rose-500/30 text-xs sm:text-sm font-semibold text-rose-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B1730]"
                 >
-                  <Square size={13} className="text-rose-300" fill="currentColor" aria-hidden="true" />
+                  <Square size={12} className="text-rose-300" fill="currentColor" aria-hidden="true" />
                   <span>Stop Story</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleExit}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/25 bg-white/[0.05] hover:bg-white/[0.14] text-sm font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
+                  className="inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-full border border-white/25 bg-white/[0.05] hover:bg-white/[0.14] text-xs sm:text-sm font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
                 >
                   <X size={13} />
                   <span>Exit Story</span>
@@ -787,7 +787,7 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
           animate={{ opacity: 1, y: 0 }}
           exit={reducedMotion ? undefined : { opacity: 0, y: 10 }}
           transition={{ duration: reducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
-          className="fixed bottom-16 left-4 z-[65] max-w-[calc(100vw-2rem)] flex items-center gap-2.5 pl-3 pr-2 py-2 rounded-full border border-sky-400/35 bg-[#0B1730]/94 backdrop-blur-xl text-white shadow-[0_18px_45px_-12px_rgba(2,6,23,0.55)]"
+          className="fixed bottom-[calc(4.25rem+env(safe-area-inset-bottom,0px))] left-4 z-[65] max-w-[calc(100vw-2rem)] flex items-center gap-2.5 pl-3 pr-2 py-2 rounded-full border border-sky-400/35 bg-[#0B1730]/94 backdrop-blur-xl text-white shadow-[0_18px_45px_-12px_rgba(2,6,23,0.55)]"
         >
           <span
             aria-hidden="true"
@@ -799,7 +799,7 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
             <div className="text-xs font-semibold truncate max-w-[180px] sm:max-w-[240px]">
               {activeStory.title}
             </div>
-            <div className="text-[10px] font-mono-tabular text-sky-300/90 leading-tight">
+            <div className="text-[11px] font-mono-tabular text-sky-300/90 leading-tight">
               {activeStory.videoUrl && duration > 0
                 ? `Minimized · ${formatTime(currentTime)} / ${formatTime(duration)}`
                 : 'Minimized'}

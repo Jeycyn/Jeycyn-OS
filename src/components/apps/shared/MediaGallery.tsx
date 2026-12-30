@@ -178,13 +178,13 @@ export const MediaGallery: React.FC<MediaGalleryProps> = ({ assets, columns = 2 
                 <X size={16} />
               </button>
             </div>
-            <div className="bg-slate-50 flex items-center justify-center max-h-[70vh] overflow-hidden p-4">
+            <div className="bg-slate-50 flex items-center justify-center max-h-[70dvh] overflow-hidden p-4">
               {selectedSrc && (
                 <img
                   src={selectedSrc}
                   alt={selectedAsset.alt || selectedAsset.title}
                   referrerPolicy="no-referrer"
-                  className="max-h-[64vh] w-auto object-contain rounded-lg"
+                  className="max-h-[64dvh] w-auto object-contain rounded-lg"
                 />
               )}
             </div>

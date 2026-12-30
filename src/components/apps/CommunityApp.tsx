@@ -175,7 +175,7 @@ export const CommunityApp: React.FC = () => {
     <div className="flex flex-col h-full bg-white/75">
       {/* Category Filter Strip */}
       <div className="flex items-center justify-between gap-3 px-5 sm:px-6 py-3.5 border-b border-slate-200/80 bg-white/60 shrink-0">
-        <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100/90 overflow-x-auto">
+        <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100/90 max-w-full min-w-0 overflow-x-auto os-scroll">
           {ACTIVITY_FILTERS.map((item) => (
             <button
               key={item.id}
@@ -198,7 +198,7 @@ export const CommunityApp: React.FC = () => {
       </div>
 
       {/* Main Community Feed */}
-      <div className="flex-1 overflow-y-auto os-scroll p-6 sm:p-8 select-text">
+      <div className="flex-1 overflow-y-auto os-scroll p-4 sm:p-6 md:p-8 select-text">
         <div className="max-w-3xl space-y-5">
           <header className="flex items-center gap-2.5">
             <Users size={16} className="text-[#2563EB]" />

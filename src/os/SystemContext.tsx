@@ -466,3 +466,7 @@ export function useSystem(): SystemContextValue {
   }
   return ctx;
 }
+
+export function useOptionalSystem(): SystemContextValue | null {
+  return useContext(SystemContext);
+}

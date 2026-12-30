@@ -10,6 +10,7 @@ interface EventsAchievementsWidgetProps {
 }
 
 export const EventsAchievementsWidget: React.FC<EventsAchievementsWidgetProps> = ({
+  surfaceClass = 'bg-white/76 backdrop-blur-xl',
   onViewStory,
   highlighted = false,
 }) => {
@@ -35,12 +36,13 @@ export const EventsAchievementsWidget: React.FC<EventsAchievementsWidgetProps> =
       data-events-centre="true"
       tabIndex={-1}
       aria-label="Events and Achievements Centre"
-      className={`os-density-widget-card p-3.5 rounded-3xl bg-white/72 backdrop-blur-xl border shadow-[0_20px_50px_-16px_rgba(15,23,42,0.18)] focus:outline-none transition-all ${
+      className={`os-density-widget-card p-3.5 rounded-2xl border shadow-[0_14px_34px_-16px_rgba(15,23,42,0.14)] focus:outline-none transition-all ${surfaceClass} ${
         highlighted
           ? 'border-[#2563EB]/65 ring-2 ring-[#2563EB]/30'
-          : 'border-white/85'
+          : 'border-white/80'
       }`}
     >
+      <h2 className="sr-only">Events and Achievements</h2>
       {/* Segmented Pill Toggle */}
       <div
         role="tablist"
@@ -77,16 +79,16 @@ export const EventsAchievementsWidget: React.FC<EventsAchievementsWidgetProps> =
             {tab === 'events' ? <Calendar size={16} /> : <Award size={16} />}
           </div>
           <div className="text-xs font-semibold text-[#0F172A]">
-            {tab === 'events' ? 'No events published yet' : 'No achievements published yet'}
+            {tab === 'events' ? 'No events to show yet' : 'No achievements to show yet'}
           </div>
-          <p className="text-[11px] text-slate-500 mt-1 leading-snug">
+          <p className="text-xs text-slate-500 mt-1 leading-snug">
             {tab === 'events'
-              ? 'Talks, workshops and event recaps will appear here once shared.'
-              : 'Awards, recognitions and milestones will appear here once shared.'}
+              ? 'Talks, workshops and event highlights will appear here.'
+              : 'Awards, recognitions and milestones will appear here.'}
           </p>
         </div>
       ) : (
-        <div className="flex flex-col max-h-[380px] overflow-y-auto os-scroll pr-0.5">
+        <div className="flex flex-col">
           {/* Featured Top Item with 16:9 Poster */}
           <article className="group flex flex-col">
             <div className="relative w-full aspect-video rounded-2xl overflow-hidden border border-white/80 shadow-[0_10px_24px_-12px_rgba(15,23,42,0.28)] bg-[#0F1F3D]">
@@ -118,7 +120,7 @@ export const EventsAchievementsWidget: React.FC<EventsAchievementsWidgetProps> =
                   )}
                 </div>
               )}
-              <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-slate-900/65 backdrop-blur-md border border-white/20 text-[10px] font-semibold text-white">
+              <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-slate-900/65 backdrop-blur-md border border-white/20 text-[11px] font-semibold text-white">
                 {featuredItem.categoryLabel}
               </span>
             </div>
@@ -146,9 +148,9 @@ export const EventsAchievementsWidget: React.FC<EventsAchievementsWidgetProps> =
           {/* Compact List Rows Beneath */}
           {secondaryItems.length > 0 && (
             <div className="mt-4 flex flex-col gap-2.5">
-              <h4 className="px-0.5 text-xs font-semibold text-[#0F172A]">
+              <h3 className="px-0.5 text-xs font-semibold text-[#0F172A]">
                 {tab === 'events' ? 'Other Events' : 'Other Achievements'}
-              </h4>
+              </h3>
               {secondaryItems.map((item) => {
                 const subtitle =
                   item.subtitle || item.dateLabel || item.venueOrIssuer || item.categoryLabel;
@@ -184,10 +186,10 @@ export const EventsAchievementsWidget: React.FC<EventsAchievementsWidgetProps> =
                     )}
 
                     <div className="min-w-0 flex-1">
-                      <h5 className="text-[13px] font-semibold text-[#0F172A] leading-tight line-clamp-1">
+                      <h4 className="text-[13px] font-semibold text-[#0F172A] leading-tight line-clamp-1">
                         {item.title}
-                      </h5>
-                      <p className="text-[11px] text-[#334155] line-clamp-1 mt-0.5">
+                      </h4>
+                      <p className="text-xs text-[#334155] line-clamp-1 mt-0.5">
                         {subtitle}
                       </p>
                     </div>
@@ -196,7 +198,7 @@ export const EventsAchievementsWidget: React.FC<EventsAchievementsWidgetProps> =
                       type="button"
                       onClick={(e) => onViewStory(item, e.currentTarget)}
                       aria-label={`View story: ${item.title}`}
-                      className="shrink-0 px-3.5 py-1.5 rounded-full bg-white/80 hover:bg-[#2563EB] border border-[#2563EB]/25 text-[#2563EB] hover:text-white text-[11px] font-semibold shadow-sm transition-colors"
+                      className="shrink-0 px-3 py-1.5 rounded-full bg-white/80 hover:bg-[#2563EB] border border-[#2563EB]/25 text-[#2563EB] hover:text-white text-xs font-semibold shadow-sm transition-colors"
                     >
                       View
                     </button>

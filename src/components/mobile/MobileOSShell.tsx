@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Activity,
-  ArrowLeft,
+  ArrowUpRight,
   Award,
   Bell,
   Calendar,
@@ -108,10 +108,21 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
   const profile = repository.getProfile();
   const avatarAsset = repository.getMediaAsset(profile.avatarAssetId);
   const mobileWallpaper = repository.getMediaAsset('asset-wallpaper-mobile');
+  const mobileWallpaperSrc = mobileWallpaper
+    ? sanitizeMediaSrc(mobileWallpaper.url)
+    : undefined;
   const allApps = repository.getDesktopApps();
   const desktopApps = allApps.filter((a) => a.showOnDesktop);
+  const openableAppIds = useMemo(
+    () => new Set(allApps.map((a) => a.appId)),
+    [allApps]
+  );
   const specialtyApps = repository.getSpecialties();
   const mobileProjects = repository.getProjects();
+  const hasSystemIssue =
+    !isBrowserOnline ||
+    connectionSource === 'supabase-error' ||
+    backendHealthStatus === 'unreachable';
   const { all: mobileStories } = useMemo(
     () => getStoryItemsFromRepository(repository),
     [repository]
@@ -150,9 +161,9 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
     <div className="relative h-full w-full overflow-hidden bg-[#F6F8FB] flex flex-col">
       {/* Vertical Mobile Wallpaper */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        {mobileWallpaper && (
+        {mobileWallpaperSrc && (
           <img
-            src={mobileWallpaper.url}
+            src={mobileWallpaperSrc}
             alt=""
             referrerPolicy="no-referrer"
             className={`w-full h-full object-cover ${
@@ -166,7 +177,7 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
       </div>
 
       {/* Compact Top Status Header (<= 48px) */}
-      <header className="relative z-10 flex items-center justify-between px-4 h-12 shrink-0">
+      <header className="relative z-10 flex items-center justify-between px-4 pt-[env(safe-area-inset-top,0px)] min-h-[calc(3rem+env(safe-area-inset-top,0px))] shrink-0">
         <div className="flex items-center gap-2">
           <JeycynOSMark size={17} className="text-[#0F172A]" />
           <span className="font-display text-xs font-semibold tracking-[0.14em] text-[#0F172A]">
@@ -183,9 +194,9 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
               onCloseApp();
               setDrawerMode((prev) => (prev === 'alerts' ? 'home' : 'alerts'));
             }}
-            aria-label={`Notifications and System Status${
-              unreadCount > 0 ? `, ${unreadCount} unread` : ''
-            }`}
+            aria-label={`Notifications${
+              hasSystemIssue ? ', attention needed' : ''
+            }${unreadCount > 0 ? `, ${unreadCount} unread` : ''}`}
             className={`relative min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl ${
               drawerMode === 'alerts' ? 'text-[#2563EB]' : 'text-slate-700'
             }`}
@@ -209,7 +220,7 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
       </header>
 
       {/* Scrollable Mobile Workspace */}
-      <main className="relative z-10 flex-1 overflow-y-auto px-4 pt-2 pb-24 space-y-5">
+      <main className="relative z-10 flex-1 overflow-y-auto px-4 pt-2 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] space-y-5">
         {drawerMode === 'home' && (
           <>
             <button
@@ -240,7 +251,7 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
               <h2 className="text-xs font-semibold text-slate-600 px-1 mb-3">
                 Applications
               </h2>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
                 {desktopApps.map((app, index) => (
                   <motion.button
                     key={app.appId}
@@ -275,7 +286,7 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenApp('projects')}
-                    className="text-[11px] font-medium text-[#2563EB]"
+                    className="min-h-[44px] min-w-[44px] -mr-2 px-2 inline-flex items-center justify-end rounded-lg text-xs font-medium text-[#2563EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
                   >
                     See all
                   </button>
@@ -345,7 +356,7 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
                 </h2>
                 {mobileStories.length === 0 ? (
                   <p className="text-[11px] text-slate-500">
-                    Published events, talks and achievements will appear here once shared.
+                    Events, talks and achievements will appear here as they are added.
                   </p>
                 ) : (
                   <div className="space-y-2">
@@ -371,7 +382,7 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
                           </div>
                         )}
                         <div className="min-w-0 flex-1">
-                          <div className="text-[10px] font-medium text-[#2563EB] truncate">
+                          <div className="text-[11px] font-medium text-[#2563EB] truncate">
                             {story.categoryLabel}
                             {story.dateLabel ? ` · ${story.dateLabel}` : ''}
                           </div>
@@ -382,7 +393,7 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
                         <button
                           type="button"
                           onClick={(e) => onViewStory(story, e.currentTarget)}
-                          className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0F172A] text-white text-[11px] font-medium"
+                          className="shrink-0 inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-lg bg-[#0F172A] text-white text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/45 focus-visible:ring-offset-1"
                         >
                           <Play size={10} fill="currentColor" />
                           <span>View Story</span>
@@ -417,7 +428,7 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
                   type="button"
                   onClick={() => setQuery('')}
                   aria-label="Clear search"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 p-1"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
                 >
                   <X size={15} />
                 </button>
@@ -435,7 +446,7 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
                       <button
                         type="button"
                         onClick={clearSearchHistory}
-                        className="text-[11px] text-rose-600 font-medium"
+                        className="min-h-[44px] px-2 -mr-2 inline-flex items-center rounded-lg text-xs text-rose-600 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
                       >
                         Clear
                       </button>
@@ -446,7 +457,7 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
                           key={item}
                           type="button"
                           onClick={() => setQuery(item)}
-                          className="w-full flex items-center gap-2 py-2 px-2 rounded-lg text-xs text-[#0F172A] active:bg-slate-100 text-left"
+                          className="w-full min-h-[44px] flex items-center gap-2 py-2 px-2 rounded-lg text-xs text-[#0F172A] active:bg-slate-100 text-left"
                         >
                           <Clock size={13} className="text-slate-400 shrink-0" />
                           <span className="truncate">{item}</span>
@@ -530,84 +541,107 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
               Specialty Laboratories
             </h2>
             <div className="space-y-2.5">
-              {specialtyApps.map((spec) => (
-                <button
-                  key={spec.id}
-                  type="button"
-                  onClick={() => onOpenApp(spec.appId)}
-                  className="w-full flex items-center gap-3.5 p-4 rounded-2xl bg-white/85 backdrop-blur-xl border border-slate-200/85 shadow-xs text-left active:scale-[0.99] transition-transform"
-                >
-                  <AppIconGlyph appId={spec.appId} size="md" />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-semibold text-[#0F172A] truncate">
-                      {spec.title}
+              {specialtyApps.map((spec) => {
+                const canOpen = openableAppIds.has(spec.appId);
+                const content = (
+                  <>
+                    <AppIconGlyph appId={spec.appId} size="md" />
+                    <div className="min-w-0 flex-1">
+                      <div
+                        className={`text-sm font-semibold truncate ${
+                          canOpen ? 'text-[#0F172A]' : 'text-slate-700'
+                        }`}
+                      >
+                        {spec.title}
+                      </div>
+                      <div className="text-xs text-slate-500 mt-0.5 line-clamp-1">
+                        {spec.summary}
+                      </div>
                     </div>
-                    <div className="text-xs text-slate-500 mt-0.5 line-clamp-1">
-                      {spec.summary}
-                    </div>
+                  </>
+                );
+
+                return canOpen ? (
+                  <button
+                    key={spec.id}
+                    type="button"
+                    onClick={() => onOpenApp(spec.appId)}
+                    className="w-full flex items-center gap-3.5 p-4 rounded-2xl bg-white/85 backdrop-blur-xl border border-slate-200/85 shadow-xs text-left active:scale-[0.99] transition-transform"
+                  >
+                    {content}
+                    <ArrowUpRight size={15} className="text-slate-400 shrink-0" aria-hidden="true" />
+                  </button>
+                ) : (
+                  <div
+                    key={spec.id}
+                    className="w-full flex items-center gap-3.5 p-4 rounded-2xl bg-white/65 backdrop-blur-md border border-slate-200/70 text-left"
+                  >
+                    {content}
                   </div>
-                </button>
-              ))}
+                );
+              })}
             </div>
           </section>
         )}
 
         {drawerMode === 'alerts' && (
           <section className="space-y-4">
-            <div className="rounded-2xl border border-slate-200/85 bg-white/88 backdrop-blur-xl p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 text-xs font-semibold text-[#0F172A]">
-                  <Activity size={14} className="text-[#2563EB]" />
-                  System Status
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void refreshSystemStatus(true)}
-                  disabled={pendingOperationsCount > 0}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-[#0F172A]"
-                >
-                  <RefreshCw size={11} className={pendingOperationsCount > 0 ? 'animate-spin' : ''} />
-                  Verify
-                </button>
-              </div>
-              <div className="grid grid-cols-1 gap-1.5 text-xs">
-                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50">
-                  <span className="text-slate-500">Network</span>
-                  <span className="font-medium text-[#0F172A]">
-                    {formatNetworkStatus(isBrowserOnline)}
+            {hasSystemIssue && (
+              <div className="rounded-2xl border border-amber-200/90 bg-white/90 backdrop-blur-xl p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-[#0F172A]">
+                    <Activity size={14} className="text-amber-600" />
+                    Connection Issue
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => void refreshSystemStatus(true)}
+                    disabled={pendingOperationsCount > 0}
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-lg border border-slate-200 bg-white text-xs font-medium text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
+                  >
+                    <RefreshCw size={12} className={pendingOperationsCount > 0 ? 'animate-spin' : ''} />
+                    Verify
+                  </button>
                 </div>
-                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50">
-                  <span className="text-slate-500">Server Status</span>
-                  <span className="font-medium text-[#0F172A]">
-                    {formatServerStatus(backendHealthStatus, backendHealth?.ok)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50">
-                  <span className="text-slate-500">Content Source</span>
-                  <span className="font-medium text-[#0F172A]">
-                    {formatContentSourceBadge(connectionSource, contentStatus)}
-                  </span>
-                </div>
-                {lastSyncedAt && (
-                  <div className="text-[11px] font-mono-tabular text-slate-400 px-1">
-                    Updated {new Date(lastSyncedAt).toLocaleTimeString()}
+                <div className="grid grid-cols-1 gap-1.5 text-xs">
+                  <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50">
+                    <span className="text-slate-500">Network</span>
+                    <span className="font-medium text-[#0F172A]">
+                      {formatNetworkStatus(isBrowserOnline)}
+                    </span>
                   </div>
-                )}
+                  <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50">
+                    <span className="text-slate-500">Server Status</span>
+                    <span className="font-medium text-[#0F172A]">
+                      {formatServerStatus(backendHealthStatus, backendHealth?.ok)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50">
+                    <span className="text-slate-500">Content Source</span>
+                    <span className="font-medium text-[#0F172A]">
+                      {formatContentSourceBadge(connectionSource, contentStatus)}
+                    </span>
+                  </div>
+                  {lastSyncedAt && (
+                    <div className="text-[11px] font-mono-tabular text-slate-400 px-1">
+                      Updated {new Date(lastSyncedAt).toLocaleTimeString()}
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="rounded-2xl border border-slate-200/85 bg-white/88 backdrop-blur-xl overflow-hidden">
               <div className="px-4 py-3 border-b border-slate-200/75 flex items-center justify-between">
                 <span className="text-xs font-semibold text-[#0F172A]">
-                  Notification Centre
+                  Notifications
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1">
                   {unreadCount > 0 && (
                     <button
                       type="button"
                       onClick={markAllRead}
-                      className="text-[11px] font-medium text-[#2563EB]"
+                      className="min-h-[44px] px-2.5 inline-flex items-center rounded-lg text-xs font-medium text-[#2563EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
                     >
                       Mark read
                     </button>
@@ -617,9 +651,9 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
                       type="button"
                       onClick={clearNotifications}
                       aria-label="Clear notifications"
-                      className="text-slate-500 hover:text-rose-600"
+                      className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-lg text-slate-500 hover:text-rose-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
                     >
-                      <Trash2 size={13} />
+                      <Trash2 size={15} />
                     </button>
                   )}
                 </div>
@@ -627,7 +661,7 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
 
               {notifications.length === 0 ? (
                 <div className="p-6 text-center text-xs text-slate-500">
-                  No system notifications recorded yet.
+                  No updates or alerts yet.
                 </div>
               ) : (
                 <div className="divide-y divide-slate-100">
@@ -647,10 +681,10 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
                             e.stopPropagation();
                             dismissNotification(item.id);
                           }}
-                          aria-label="Dismiss"
-                          className="text-slate-400 p-1"
+                          aria-label="Dismiss notification"
+                          className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
                         >
-                          <X size={13} />
+                          <X size={14} />
                         </button>
                       </div>
                       <p className="text-xs text-slate-600">{item.message}</p>
@@ -659,6 +693,20 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
                 </div>
               )}
             </div>
+
+            <div className="flex justify-end px-1">
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeSettingsTab('about');
+                  onOpenApp('settings');
+                }}
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-2 rounded-lg text-xs font-medium text-slate-500 hover:text-[#2563EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
+              >
+                <Activity size={13} />
+                <span>System status &amp; diagnostics</span>
+              </button>
+            </div>
           </section>
         )}
       </main>
@@ -666,7 +714,7 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
       {/* Thumb-Zone Bottom Navigation Dock */}
       <nav
         aria-label="Mobile OS Dock"
-        className="fixed bottom-0 left-0 right-0 z-30 h-[60px] bg-white/88 backdrop-blur-2xl border-t border-slate-200/85 grid grid-cols-4 items-center px-2"
+        className="fixed bottom-0 left-0 right-0 z-30 min-h-[calc(60px+env(safe-area-inset-bottom,0px))] pb-[env(safe-area-inset-bottom,0px)] bg-white/88 backdrop-blur-2xl border-t border-slate-200/85 grid grid-cols-4 items-center px-2"
       >
         <button
           type="button"
@@ -679,7 +727,7 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
           }`}
         >
           <Home size={19} />
-          <span className="text-[10px] font-medium leading-none">Desktop</span>
+          <span className="text-[11px] font-medium leading-none">Desktop</span>
         </button>
 
         <button
@@ -693,7 +741,7 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
           }`}
         >
           <Search size={19} />
-          <span className="text-[10px] font-medium leading-none">Search</span>
+          <span className="text-[11px] font-medium leading-none">Search</span>
         </button>
 
         <button
@@ -707,7 +755,7 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
           }`}
         >
           <Compass size={19} />
-          <span className="text-[10px] font-medium leading-none">Labs</span>
+          <span className="text-[11px] font-medium leading-none">Labs</span>
         </button>
 
         <button
@@ -718,7 +766,7 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
           }`}
         >
           <Mail size={19} />
-          <span className="text-[10px] font-medium leading-none">Contact</span>
+          <span className="text-[11px] font-medium leading-none">Contact</span>
         </button>
       </nav>
 
@@ -736,16 +784,8 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
             }}
             className="fixed inset-0 z-40 flex flex-col bg-[#F6F8FB]"
           >
-            <div className="flex items-center justify-between gap-3 px-4 h-14 bg-white/92 backdrop-blur-xl border-b border-slate-200/85 shrink-0">
-              <button
-                type="button"
-                onClick={onCloseApp}
-                aria-label="Back to Mobile Desktop"
-                className="min-w-[44px] min-h-[44px] -ml-2 flex items-center justify-center text-slate-700"
-              >
-                <ArrowLeft size={19} />
-              </button>
-              <div className="flex items-center gap-2 min-w-0">
+            <div className="flex items-center justify-between gap-3 px-4 pt-[env(safe-area-inset-top,0px)] min-h-[calc(3.5rem+env(safe-area-inset-top,0px))] bg-white/92 backdrop-blur-xl border-b border-slate-200/85 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <AppIconGlyph appId={activeAppId} size="sm" />
                 <span className="text-sm font-semibold text-[#0F172A] truncate">
                   {activeAppConfig.title}
@@ -754,14 +794,14 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
               <button
                 type="button"
                 onClick={onCloseApp}
-                aria-label="Close application"
-                className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center text-slate-600"
+                aria-label={`Close ${activeAppConfig.title}`}
+                className="min-w-[44px] min-h-[44px] -mr-2 flex items-center justify-center rounded-xl text-slate-600 hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/45"
               >
-                <X size={19} />
+                <X size={20} />
               </button>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-hidden">
+            <div className="flex-1 min-h-0 overflow-hidden pb-[env(safe-area-inset-bottom,0px)]">
               <AppWindowContent
                 appId={activeAppId}
                 onOpenApp={onOpenApp}

@@ -126,6 +126,15 @@ function JeycynEnvironment() {
   }, []);
 
   useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    root.dataset.textScale = preferences.textScale;
+    return () => {
+      delete root.dataset.textScale;
+    };
+  }, [preferences.textScale]);
+
+  useEffect(() => {
     if (!bootComplete) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -352,6 +361,10 @@ function JeycynEnvironment() {
     : [];
 
   const taskbarHeight = preferences.taskbarCompact ? 48 : 56;
+  const anyWidgetsVisible =
+    preferences.widgets.clockDate ||
+    preferences.widgets.eventsAchievements ||
+    preferences.widgets.quickLauncher;
 
   return (
     <MotionConfig reducedMotion={preferences.reducedMotion ? 'always' : 'user'}>
@@ -363,7 +376,7 @@ function JeycynEnvironment() {
         data-text-scale={preferences.textScale}
         data-focus-outlines={preferences.keyboardFocusOutlines ? 'true' : 'false'}
         data-reduced-motion={preferences.reducedMotion ? 'true' : 'false'}
-        className="relative h-screen w-screen overflow-hidden bg-[var(--os-ice-white)] text-[#0F172A]"
+        className="relative h-dvh w-screen overflow-hidden bg-[var(--os-ice-white)] text-[#0F172A]"
       >
         {bootComplete && connectionSource === 'supabase-error' && cmsError && (
           <div
@@ -452,7 +465,9 @@ function JeycynEnvironment() {
                   ? { paddingTop: taskbarHeight, paddingBottom: 8 }
                   : { paddingTop: 8, paddingBottom: taskbarHeight }
               }
-              className={`relative z-[3] h-full w-full pointer-events-none grid items-stretch pr-4 lg:pr-[314px] ${
+              className={`relative z-[3] h-full w-full pointer-events-none grid items-stretch pr-4 ${
+                anyWidgetsVisible ? 'lg:pr-[314px]' : ''
+              } ${
                 preferences.showDesktopIcons
                   ? 'grid-cols-[auto_minmax(0,1fr)] gap-x-[clamp(1rem,3vw,3rem)]'
                   : 'grid-cols-[minmax(0,1fr)]'
@@ -640,7 +655,13 @@ function JeycynEnvironment() {
               onStopStory={handleStopStory}
               onExitStory={handleExitStory}
             />
-            <AssistantBot isMobile={isMobileViewport} reducedMotion={preferences.reducedMotion} />
+            <AssistantBot
+              isMobile={isMobileViewport}
+              reducedMotion={preferences.reducedMotion}
+              taskbarPosition={preferences.taskbarPosition}
+              taskbarHeight={taskbarHeight}
+              hasOpenWindow={openWindowList.some((w) => !w.isMinimized)}
+            />
           </>
         )}
       </div>
@@ -671,7 +692,7 @@ export default function App() {
   return (
     <ContentProvider>
       {isAdminPath(pathname) ? (
-        <div className="h-screen w-screen overflow-y-auto bg-[#F6F8FB]">
+        <div className="h-dvh w-screen overflow-y-auto bg-[#F6F8FB]">
           <Suspense
             fallback={
               <div className="min-h-screen flex items-center justify-center text-sm text-slate-600">

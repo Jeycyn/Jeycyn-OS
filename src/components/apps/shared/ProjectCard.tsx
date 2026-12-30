@@ -1,7 +1,49 @@
 import React from 'react';
 import { ArrowRight, ExternalLink, GitBranch } from 'lucide-react';
-import { MediaAssetRecord, ProjectRecord } from '../../../cms/schema';
+import { ExperimentStatus, MediaAssetRecord, ProjectKind, ProjectRecord } from '../../../cms/schema';
 import { sanitizeHttpUrl, sanitizeMediaSrc } from '../../../cms/validation';
+
+const PROJECT_KIND_LABELS: Partial<Record<ProjectKind, string>> = {
+  experiment: 'Experiment',
+  research: 'Research',
+  investigation: 'Investigation',
+};
+
+const EXPERIMENT_STATUS_BADGES: Record<
+  ExperimentStatus,
+  { label: string; className: string }
+> = {
+  active: {
+    label: 'Active',
+    className: 'bg-[#2563EB]/10 text-[#1D4ED8] border-[#2563EB]/20',
+  },
+  prototype: {
+    label: 'Prototype',
+    className: 'bg-amber-50 text-amber-800 border-amber-200/80',
+  },
+  paused: {
+    label: 'Paused',
+    className: 'bg-slate-100 text-slate-600 border-slate-200/90',
+  },
+  completed: {
+    label: 'Completed',
+    className: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+  },
+};
+
+function getProjectStatusBadge(status?: ProjectRecord['experimentStatus']) {
+  if (!status || !Object.prototype.hasOwnProperty.call(EXPERIMENT_STATUS_BADGES, status)) {
+    return null;
+  }
+  return EXPERIMENT_STATUS_BADGES[status];
+}
+
+function getProjectKindLabel(kind?: ProjectRecord['kind']) {
+  if (!kind || !Object.prototype.hasOwnProperty.call(PROJECT_KIND_LABELS, kind)) {
+    return null;
+  }
+  return PROJECT_KIND_LABELS[kind] ?? null;
+}
 
 interface ProjectCardProps {
   project: ProjectRecord;
@@ -19,6 +61,8 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
   const demoHref = sanitizeHttpUrl(project.liveUrl || project.demoUrl);
   const repoHref = sanitizeHttpUrl(project.repositoryUrl);
   const coverSrc = coverAsset ? sanitizeMediaSrc(coverAsset.url) : null;
+  const kindLabel = getProjectKindLabel(project.kind);
+  const statusBadge = getProjectStatusBadge(project.experimentStatus);
 
   return (
     <article className="group flex flex-col rounded-2xl border border-slate-200/90 bg-white hover:border-[#2563EB]/45 transition-colors overflow-hidden shadow-[0_6px_20px_-14px_rgba(15,23,42,0.12)]">
@@ -26,7 +70,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
         <button
           type="button"
           onClick={() => onSelect(project.id)}
-          aria-label={`Open ${project.title} documentation`}
+          aria-label={`View ${project.title}`}
           className="aspect-[16/9] w-full bg-slate-100 overflow-hidden block text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-inset"
         >
           <img
@@ -41,14 +85,25 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
       )}
 
       <div className="flex-1 flex flex-col p-5 gap-3">
-        <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-slate-500">
-          <span className="truncate">
-            {[specialtyTitle, project.category, project.kind === 'experiment' ? 'Experiment' : null]
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-slate-500">
+          <span className="truncate min-w-0">
+            {[specialtyTitle, project.category, kindLabel]
               .filter(Boolean)
               .join(' · ')}
           </span>
-          {project.publishedAt && (
-            <span className="font-mono-tabular shrink-0">{project.publishedAt}</span>
+          {(statusBadge || project.publishedAt) && (
+            <div className="flex items-center gap-2 shrink-0">
+              {statusBadge && (
+                <span
+                  className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-semibold leading-tight tracking-wide ${statusBadge.className}`}
+                >
+                  {statusBadge.label}
+                </span>
+              )}
+              {project.publishedAt && (
+                <span className="font-mono-tabular">{project.publishedAt}</span>
+              )}
+            </div>
           )}
         </div>
 
@@ -80,7 +135,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
             onClick={() => onSelect(project.id)}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] transition-colors rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
           >
-            <span>Open Documentation</span>
+            <span>View project</span>
             <ArrowRight size={13} />
           </button>
 

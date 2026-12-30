@@ -146,7 +146,7 @@ export const DesktopFolderModal: React.FC<DesktopFolderModalProps> = ({
         </div>
       </div>
 
-      <div className="p-5 max-h-[340px] overflow-y-auto os-scroll">
+      <div className="p-5 max-h-[min(340px,65dvh)] overflow-y-auto os-scroll">
         {items.length === 0 ? (
           <div className="py-10 text-center space-y-1.5">
             <div className="text-sm font-medium text-[#0F172A]">Folder is empty</div>

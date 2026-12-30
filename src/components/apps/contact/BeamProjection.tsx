@@ -38,6 +38,8 @@ export const BeamProjection: React.FC<BeamProjectionProps> = ({
   const emailFailed = emailStatus === 'failed';
   const emailSkipped = emailStatus === 'not_configured';
 
+  const responseWindowNote = contactInfo.preferences?.responseWindowNote?.trim() || '';
+
   const fullBodyMessage = useMemo(() => {
     const trimmed = senderName.trim();
     if (emailFailed) {
@@ -51,9 +53,9 @@ export const BeamProjection: React.FC<BeamProjectionProps> = ({
         : 'Thank you. Your enquiry has been received for review. Karibu sana!';
     }
     if (trimmed) {
-      return `Thank you, ${trimmed}. Your enquiry has been received and we'll get back to you shortly. Karibu sana!`;
+      return `Thank you, ${trimmed}. Your enquiry has been received and I'll get back to you shortly. Karibu sana!`;
     }
-    return "Thank you. Your enquiry has been received and we'll get back to you shortly. Karibu sana!";
+    return "Thank you. Your enquiry has been received and I'll get back to you shortly. Karibu sana!";
   }, [senderName, emailFailed, emailSkipped]);
 
   const [typedLength, setTypedLength] = useState(() =>
@@ -148,17 +150,17 @@ export const BeamProjection: React.FC<BeamProjectionProps> = ({
       >
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1.5 min-w-0">
-            <div className={`inline-flex items-center gap-2 font-mono-tabular text-[10px] font-medium uppercase tracking-[0.16em] ${emailFailed ? 'text-amber-700' : 'text-[#2563EB]'}`}>
+            <div className={`inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.16em] ${emailFailed ? 'text-amber-700' : 'text-[#2563EB]'}`}>
               <span className={`w-1.5 h-1.5 rounded-full ${emailFailed ? 'bg-amber-500' : 'bg-[#2563EB]'}`} aria-hidden="true" />
               <span>
                 {emailFailed
                   ? 'Enquiry Received · Email Notice Failed'
-                  : 'Jeycyn Solutions · Enquiry Received'}
+                  : 'Jeffbyron Onyango · Enquiry Received'}
               </span>
             </div>
-            <h3 className="font-display text-2xl sm:text-[26px] font-semibold tracking-tight leading-tight text-[#0F172A]">
-              Welcome to Jeycyn Solutions
-            </h3>
+            <h2 className="font-display text-2xl sm:text-[26px] font-semibold tracking-tight leading-tight text-[#0F172A]">
+              Thank you for reaching out
+            </h2>
           </div>
           <div
             className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
@@ -210,6 +212,13 @@ export const BeamProjection: React.FC<BeamProjectionProps> = ({
           )}
         </div>
 
+        {!emailFailed && responseWindowNote && (
+          <p className="text-xs text-slate-600 leading-relaxed">
+            <span className="font-medium text-[#0F172A]">Response window:</span>{' '}
+            {responseWindowNote}
+          </p>
+        )}
+
         {/* Primary & Secondary Actions */}
         <div className="flex flex-wrap items-center gap-2.5">
           <button
@@ -256,7 +265,7 @@ export const BeamProjection: React.FC<BeamProjectionProps> = ({
                     <button
                       type="button"
                       onClick={() => onCopy('beam-primary-email', contactInfo.primaryEmail)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-[#2563EB]/40 hover:text-[#2563EB] transition-colors"
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[34px] rounded-lg border border-slate-200 bg-white px-3 py-2 sm:px-2.5 sm:py-1.5 text-xs font-medium text-slate-700 hover:border-[#2563EB]/40 hover:text-[#2563EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
                     >
                       {copiedId === 'beam-primary-email' ? <Check size={12} /> : <Copy size={12} />}
                       <span>{copiedId === 'beam-primary-email' ? 'Copied' : 'Copy Email'}</span>
@@ -264,7 +273,7 @@ export const BeamProjection: React.FC<BeamProjectionProps> = ({
                     {primaryMailtoHref && (
                       <a
                         href={primaryMailtoHref}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] hover:bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-white transition-colors"
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[34px] rounded-lg bg-[#0F172A] hover:bg-slate-800 px-3 py-2 sm:px-2.5 sm:py-1.5 text-xs font-medium text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
                       >
                         <span>Open Mail App</span>
                         <ExternalLink size={11} />
@@ -284,7 +293,7 @@ export const BeamProjection: React.FC<BeamProjectionProps> = ({
                           href={safeHref}
                           target={safeHref.startsWith('mailto:') ? undefined : '_blank'}
                           rel={safeHref.startsWith('mailto:') ? undefined : 'noopener noreferrer'}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-[#2563EB]/40 hover:text-[#2563EB] transition-colors"
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[34px] rounded-lg border border-slate-200 bg-white px-3.5 py-2 sm:px-3 sm:py-1.5 text-xs font-medium text-slate-700 hover:border-[#2563EB]/40 hover:text-[#2563EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
                         >
                           <span>{ch.label}</span>
                           <ExternalLink size={11} />
@@ -300,7 +309,7 @@ export const BeamProjection: React.FC<BeamProjectionProps> = ({
                           href={safeUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-[#2563EB]/40 hover:text-[#2563EB] transition-colors"
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[34px] rounded-lg border border-slate-200 bg-white px-3.5 py-2 sm:px-3 sm:py-1.5 text-xs font-medium text-slate-700 hover:border-[#2563EB]/40 hover:text-[#2563EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
                         >
                           <span>{link.label}</span>
                           <ExternalLink size={11} />

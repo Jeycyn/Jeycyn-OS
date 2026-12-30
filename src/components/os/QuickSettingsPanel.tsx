@@ -75,91 +75,98 @@ export const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({ onMinimi
     ? new Date(lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     : 'Not yet updated';
 
+  const hasSystemIssue =
+    !isBrowserOnline ||
+    connectionSource === 'supabase-error' ||
+    backendHealthStatus === 'unreachable';
+
   return (
     <div
       ref={panelRef}
       tabIndex={-1}
       role="dialog"
-      aria-label="System Status & Quick Settings"
+      aria-label="Quick Settings"
       onClick={(e) => e.stopPropagation()}
       className={`fixed right-3 z-50 w-[min(340px,calc(100vw-1.5rem))] rounded-2xl border border-slate-200/90 shadow-[0_24px_60px_-15px_rgba(15,23,42,0.22)] overflow-hidden text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 ${surfaceClass} ${
         isTopBar ? 'top-16' : 'bottom-16'
       }`}
     >
-      {/* System Health Readout */}
-      <div className="p-4 border-b border-slate-200/80 bg-white/70 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-semibold text-[#0F172A] flex items-center gap-1.5">
-            <Activity size={14} className="text-[#2563EB]" />
-            System Status
-          </span>
-          <button
-            type="button"
-            onClick={() => void refreshSystemStatus(true)}
-            disabled={pendingOperationsCount > 0}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white text-[11px] font-medium text-slate-700 hover:text-[#2563EB] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
-          >
-            <RefreshCw size={11} className={pendingOperationsCount > 0 ? 'animate-spin' : ''} />
-            <span>Verify</span>
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 gap-1.5 text-[11px]">
-          <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/70">
-            <span className="flex items-center gap-1.5 text-slate-600">
-              {isBrowserOnline ? (
-                <Wifi size={12} className="text-emerald-600" />
-              ) : (
-                <WifiOff size={12} className="text-rose-600" />
-              )}
-              Network
+      {/* Inline issue alert only when offline or degraded so errors remain visible */}
+      {hasSystemIssue && (
+        <div className="p-3.5 border-b border-amber-200/80 bg-amber-50/55 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-[#0F172A] flex items-center gap-1.5">
+              <Activity size={14} className="text-amber-600" />
+              Connection Issue
             </span>
-            <span className="font-medium text-[#0F172A]">
-              {formatNetworkStatus(isBrowserOnline)}
-            </span>
+            <button
+              type="button"
+              onClick={() => void refreshSystemStatus(true)}
+              disabled={pendingOperationsCount > 0}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white text-[11px] font-medium text-slate-700 hover:text-[#2563EB] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
+            >
+              <RefreshCw size={11} className={pendingOperationsCount > 0 ? 'animate-spin' : ''} />
+              <span>Verify</span>
+            </button>
           </div>
 
-          <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/70">
-            <span className="flex items-center gap-1.5 text-slate-600">
-              <Server
-                size={12}
-                className={
-                  backendHealthStatus === 'connected' && backendHealth?.ok !== false
-                    ? 'text-emerald-600'
-                    : backendHealthStatus === 'checking'
+          <div className="grid grid-cols-1 gap-1 text-[11px]">
+            <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white/90 border border-slate-200/70">
+              <span className="flex items-center gap-1.5 text-slate-600">
+                {isBrowserOnline ? (
+                  <Wifi size={12} className="text-emerald-600" />
+                ) : (
+                  <WifiOff size={12} className="text-rose-600" />
+                )}
+                Network
+              </span>
+              <span className="font-medium text-[#0F172A]">
+                {formatNetworkStatus(isBrowserOnline)}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white/90 border border-slate-200/70">
+              <span className="flex items-center gap-1.5 text-slate-600">
+                <Server
+                  size={12}
+                  className={
+                    backendHealthStatus === 'connected' && backendHealth?.ok !== false
+                      ? 'text-emerald-600'
+                      : backendHealthStatus === 'checking'
+                        ? 'text-amber-500'
+                        : 'text-rose-600'
+                  }
+                />
+                Server Status
+              </span>
+              <span className="font-medium text-[#0F172A]">{serverLabel}</span>
+            </div>
+
+            <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-white/90 border border-slate-200/70">
+              <span className="flex items-center gap-1.5 text-slate-600">
+                <CheckCircle2
+                  size={12}
+                  className={
+                    contentStatus === 'loading'
                       ? 'text-amber-500'
-                      : 'text-rose-600'
-                }
-              />
-              Server Status
-            </span>
-            <span className="font-medium text-[#0F172A]">{serverLabel}</span>
+                      : connectionSource === 'supabase-error'
+                        ? 'text-rose-600'
+                        : 'text-[#2563EB]'
+                  }
+                />
+                Content Source
+              </span>
+              <span className="font-medium text-[#0F172A] truncate max-w-[165px]">
+                {contentSourceLabel}
+              </span>
+            </div>
           </div>
 
-          <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/70">
-            <span className="flex items-center gap-1.5 text-slate-600">
-              <CheckCircle2
-                size={12}
-                className={
-                  contentStatus === 'loading'
-                    ? 'text-amber-500'
-                    : connectionSource === 'supabase-error'
-                      ? 'text-rose-600'
-                      : 'text-[#2563EB]'
-                }
-              />
-              Content Source
-            </span>
-            <span className="font-medium text-[#0F172A] truncate max-w-[165px]">
-              {contentSourceLabel}
-            </span>
+          <div className="flex items-center justify-end text-[11px] text-slate-500 font-mono-tabular px-0.5">
+            <span>Updated {syncedTimeLabel}</span>
           </div>
         </div>
-
-        <div className="flex items-center justify-end text-[10px] text-slate-500 font-mono-tabular px-0.5">
-          <span>Updated {syncedTimeLabel}</span>
-        </div>
-      </div>
+      )}
 
       {/* Real Quick Toggles */}
       <div className="p-3 grid grid-cols-2 gap-2">
@@ -233,8 +240,8 @@ export const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({ onMinimi
         </button>
       </div>
 
-      {/* Footer Settings Link */}
-      <div className="px-3 pb-3 pt-1">
+      {/* Footer Settings & Secondary Diagnostics Links */}
+      <div className="px-3 pb-3 pt-1 flex items-center gap-2">
         <button
           type="button"
           onClick={() => {
@@ -242,10 +249,23 @@ export const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({ onMinimi
             setQuickSettingsOpen(false);
             openSettingsTab('appearance');
           }}
-          className="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl border border-slate-200 bg-white hover:border-[#2563EB]/40 hover:text-[#2563EB] text-xs font-medium text-[#0F172A] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
+          className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl border border-slate-200 bg-white hover:border-[#2563EB]/40 hover:text-[#2563EB] text-xs font-medium text-[#0F172A] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
         >
           <SlidersHorizontal size={13} />
-          <span>Open System Settings</span>
+          <span>Open Settings</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            navigatedRef.current = true;
+            setQuickSettingsOpen(false);
+            openSettingsTab('about');
+          }}
+          title="View network, server status, and replay startup sequence"
+          className="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl border border-slate-200/80 bg-slate-50/70 hover:bg-white hover:border-[#2563EB]/40 hover:text-[#2563EB] text-[11px] font-medium text-slate-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
+        >
+          <Activity size={12} />
+          <span>Status</span>
         </button>
       </div>
     </div>

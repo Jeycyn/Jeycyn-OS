@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { ArrowRight, RotateCcw, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowRight, Info, Search, SlidersHorizontal } from 'lucide-react';
 import { useContent } from '../../cms/ContentContext';
 import { searchGlobalContent } from '../../os/searchEngine';
 import { useSystem } from '../../os/SystemContext';
 import { OSAppCategory, OSAppId, OSPreferences } from '../../os/types';
+import { useWindowManager } from '../../os/WindowManagerContext';
 import { AppIconGlyph } from './AppIconGlyph';
 import { AvatarImage } from '../shared/AvatarImage';
 
@@ -33,10 +34,11 @@ export const StartMenu: React.FC<StartMenuProps> = ({
   onOpenApp,
   onOpenSettings,
   onClose,
-  onReplayBoot,
+  onReplayBoot: _onReplayBoot,
 }) => {
   const { repository } = useContent();
   const { openSearch, openWithIntent } = useSystem();
+  const { openSettingsTab } = useWindowManager();
   const profile = repository.getProfile();
   const avatarAsset = repository.getMediaAsset(profile.avatarAssetId);
   const allApps = repository.getDesktopApps();
@@ -176,7 +178,7 @@ export const StartMenu: React.FC<StartMenuProps> = ({
       </div>
 
       {/* Main Content */}
-      <div className="p-5 space-y-5 max-h-[68vh] overflow-y-auto os-scroll">
+      <div className="p-5 space-y-5 max-h-[min(68dvh,calc(100dvh-120px))] overflow-y-auto os-scroll">
         {/* Profile Identity Banner */}
         <button
           type="button"
@@ -220,7 +222,7 @@ export const StartMenu: React.FC<StartMenuProps> = ({
                 {pinnedApps.length} pinned
               </span>
             </div>
-            <div className="grid grid-cols-5 gap-2">
+            <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
               {pinnedApps.map((app) => (
                 <button
                   key={app.appId}
@@ -249,7 +251,7 @@ export const StartMenu: React.FC<StartMenuProps> = ({
             <div
               role="tablist"
               aria-label="Application categories"
-              className="flex items-center gap-1 p-1 rounded-lg bg-slate-100/90 overflow-x-auto"
+              className="flex items-center gap-1 p-1 rounded-lg bg-slate-100/90 max-w-full min-w-0 overflow-x-auto os-scroll"
             >
               {CATEGORY_TABS.map((cat) => (
                 <button
@@ -394,12 +396,12 @@ export const StartMenu: React.FC<StartMenuProps> = ({
           onClick={() => {
             actionLaunchedRef.current = true;
             onClose();
-            onReplayBoot();
+            openSettingsTab('about');
           }}
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-[#2563EB] hover:bg-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium text-slate-500 hover:text-[#2563EB] hover:bg-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
         >
-          <RotateCcw size={14} />
-          Restart Boot
+          <Info size={13} />
+          About &amp; Status
         </button>
       </div>
     </motion.div>

@@ -42,14 +42,31 @@
   --os-accent-soft: rgba(51, 65, 85, 0.1);
 }
 
+/* Text & icon accent overrides */
 [data-accent]:not([data-accent="electric-blue"]) .text-\[\#2563EB\],
+[data-accent]:not([data-accent="electric-blue"]) .text-\[\#1D4ED8\],
 [data-accent]:not([data-accent="electric-blue"]) .text-blue-600,
-[data-accent]:not([data-accent="electric-blue"]) .text-blue-700 {
+[data-accent]:not([data-accent="electric-blue"]) .text-blue-700,
+[data-accent]:not([data-accent="electric-blue"]) .hover\:text-\[\#2563EB\]:hover,
+[data-accent]:not([data-accent="electric-blue"]) .hover\:text-\[\#1D4ED8\]:hover,
+[data-accent]:not([data-accent="electric-blue"]) .group:hover .group-hover\:text-\[\#2563EB\] {
   color: var(--os-accent);
 }
 
+[data-accent]:not([data-accent="electric-blue"]) .hover\:text-\[\#1D4ED8\]:hover {
+  color: var(--os-accent-hover);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .text-\[\#2563EB\]\/45 {
+  color: color-mix(in srgb, var(--os-accent) 45%, transparent);
+}
+
+/* Solid & hover background accent overrides */
 [data-accent]:not([data-accent="electric-blue"]) .bg-\[\#2563EB\],
-[data-accent]:not([data-accent="electric-blue"]) .bg-blue-600 {
+[data-accent]:not([data-accent="electric-blue"]) .bg-blue-600,
+[data-accent]:not([data-accent="electric-blue"]) .hover\:bg-\[\#2563EB\]:hover,
+[data-accent]:not([data-accent="electric-blue"]) .group:hover .group-hover\:bg-\[\#2563EB\],
+[data-accent]:not([data-accent="electric-blue"]) .disabled\:hover\:bg-\[\#2563EB\]:disabled:hover {
   background-color: var(--os-accent);
 }
 
@@ -58,30 +75,280 @@
   background-color: var(--os-accent-hover);
 }
 
-[data-accent]:not([data-accent="electric-blue"]) .border-\[\#2563EB\],
-[data-accent]:not([data-accent="electric-blue"]) .border-blue-600 {
-  border-color: var(--os-accent);
+[data-accent]:not([data-accent="electric-blue"]) .bg-\[\#2563EB\]\/80 {
+  background-color: color-mix(in srgb, var(--os-accent) 80%, transparent);
 }
 
-[data-accent]:not([data-accent="electric-blue"]) .bg-\[\#2563EB\]\/5,
+[data-accent]:not([data-accent="electric-blue"]) .bg-\[\#2563EB\]\/85 {
+  background-color: color-mix(in srgb, var(--os-accent) 85%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .hover\:bg-\[\#2563EB\]\/90:hover {
+  background-color: color-mix(in srgb, var(--os-accent) 90%, transparent);
+}
+
+/* Soft tinted background accent overrides */
+[data-accent]:not([data-accent="electric-blue"]) .bg-\[\#2563EB\]\/\[0\.025\] {
+  background-color: color-mix(in srgb, var(--os-accent) 2.5%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .bg-\[\#2563EB\]\/\[0\.03\] {
+  background-color: color-mix(in srgb, var(--os-accent) 3%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .bg-\[\#2563EB\]\/5 {
+  background-color: color-mix(in srgb, var(--os-accent) 5%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .bg-\[\#2563EB\]\/6 {
+  background-color: color-mix(in srgb, var(--os-accent) 6%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .bg-\[\#2563EB\]\/8 {
+  background-color: color-mix(in srgb, var(--os-accent) 8%, transparent);
+}
+
 [data-accent]:not([data-accent="electric-blue"]) .bg-\[\#2563EB\]\/10,
+[data-accent]:not([data-accent="electric-blue"]) .hover\:bg-\[\#2563EB\]\/10:hover,
 [data-accent]:not([data-accent="electric-blue"]) .bg-blue-50 {
   background-color: var(--os-accent-soft);
 }
 
+[data-accent]:not([data-accent="electric-blue"]) .bg-\[\#2563EB\]\/12 {
+  background-color: color-mix(in srgb, var(--os-accent) 12%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .bg-\[\#2563EB\]\/14 {
+  background-color: color-mix(in srgb, var(--os-accent) 14%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .bg-\[\#2563EB\]\/15 {
+  background-color: color-mix(in srgb, var(--os-accent) 15%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .bg-\[\#2563EB\]\/25 {
+  background-color: color-mix(in srgb, var(--os-accent) 25%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .bg-\[\#F8FAFF\],
+[data-accent]:not([data-accent="electric-blue"]) .hover\:bg-\[\#F8FAFF\]:hover {
+  background-color: color-mix(in srgb, var(--os-accent) 5%, #ffffff);
+}
+
+/* Border accent overrides (solid, opacity, hover, focus, group-hover) */
+[data-accent]:not([data-accent="electric-blue"]) .border-\[\#2563EB\],
+[data-accent]:not([data-accent="electric-blue"]) .border-\[\#1D4ED8\],
+[data-accent]:not([data-accent="electric-blue"]) .border-blue-600,
+[data-accent]:not([data-accent="electric-blue"]) .hover\:border-\[\#2563EB\]:hover,
+[data-accent]:not([data-accent="electric-blue"]) .group:hover .group-hover\:border-\[\#2563EB\],
+[data-accent]:not([data-accent="electric-blue"]) .focus\:border-\[\#2563EB\]:focus {
+  border-color: var(--os-accent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .border-\[\#2563EB\]\/15 {
+  border-color: color-mix(in srgb, var(--os-accent) 15%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .border-\[\#2563EB\]\/20 {
+  border-color: color-mix(in srgb, var(--os-accent) 20%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .border-\[\#2563EB\]\/25 {
+  border-color: color-mix(in srgb, var(--os-accent) 25%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .border-\[\#2563EB\]\/30 {
+  border-color: color-mix(in srgb, var(--os-accent) 30%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .hover\:border-\[\#2563EB\]\/35:hover {
+  border-color: color-mix(in srgb, var(--os-accent) 35%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .border-\[\#2563EB\]\/40,
+[data-accent]:not([data-accent="electric-blue"]) .hover\:border-\[\#2563EB\]\/40:hover {
+  border-color: color-mix(in srgb, var(--os-accent) 40%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .border-\[\#2563EB\]\/45,
+[data-accent]:not([data-accent="electric-blue"]) .hover\:border-\[\#2563EB\]\/45:hover {
+  border-color: color-mix(in srgb, var(--os-accent) 45%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .border-\[\#2563EB\]\/50,
+[data-accent]:not([data-accent="electric-blue"]) .focus\:border-\[\#2563EB\]\/50:focus {
+  border-color: color-mix(in srgb, var(--os-accent) 50%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .border-\[\#2563EB\]\/60 {
+  border-color: color-mix(in srgb, var(--os-accent) 60%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .border-\[\#2563EB\]\/65 {
+  border-color: color-mix(in srgb, var(--os-accent) 65%, transparent);
+}
+
+/* Ring, outline, gradient & accent shadow overrides */
+[data-accent]:not([data-accent="electric-blue"]) .ring-\[\#2563EB\]\/25,
+[data-accent]:not([data-accent="electric-blue"]) .focus\:ring-\[\#2563EB\]\/25:focus {
+  --tw-ring-color: color-mix(in srgb, var(--os-accent) 25%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .ring-\[\#2563EB\]\/30,
+[data-accent]:not([data-accent="electric-blue"]) .focus\:ring-\[\#2563EB\]\/30:focus,
+[data-accent]:not([data-accent="electric-blue"]) .focus-within\:ring-\[\#2563EB\]\/30:focus-within {
+  --tw-ring-color: color-mix(in srgb, var(--os-accent) 30%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .focus-visible\:ring-\[\#2563EB\]:focus-visible {
+  --tw-ring-color: var(--os-accent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .focus-visible\:ring-\[\#2563EB\]\/40:focus-visible {
+  --tw-ring-color: color-mix(in srgb, var(--os-accent) 40%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .ring-\[\#2563EB\]\/45,
+[data-accent]:not([data-accent="electric-blue"]) .focus-visible\:ring-\[\#2563EB\]\/45:focus-visible {
+  --tw-ring-color: color-mix(in srgb, var(--os-accent) 45%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .focus-visible\:ring-\[\#2563EB\]\/50:focus-visible {
+  --tw-ring-color: color-mix(in srgb, var(--os-accent) 50%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .focus-visible\:outline-\[\#2563EB\]:focus-visible {
+  outline-color: var(--os-accent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .from-\[\#2563EB\] {
+  --tw-gradient-from: var(--os-accent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .shadow-\[0_8px_18px_-8px_rgba\(37\,99\,235\,0\.8\)\] {
+  box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--os-accent) 75%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .shadow-\[0_10px_24px_-8px_rgba\(37\,99\,235\,0\.85\)\] {
+  box-shadow: 0 10px 24px -8px color-mix(in srgb, var(--os-accent) 80%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .shadow-\[0_4px_14px_-4px_rgba\(37\,99\,235\,0\.22\)\] {
+  box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--os-accent) 26%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .shadow-\[0_10px_24px_-10px_rgba\(37\,99\,235\,0\.22\)\] {
+  box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--os-accent) 26%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .shadow-\[0_12px_28px_-10px_rgba\(37\,99\,235\,0\.3\)\] {
+  box-shadow: 0 12px 28px -10px color-mix(in srgb, var(--os-accent) 32%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .shadow-\[0_0_10px_rgba\(37\,99\,235\,0\.55\)\] {
+  box-shadow: 0 0 10px color-mix(in srgb, var(--os-accent) 55%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .shadow-\[0_12px_32px_-10px_rgba\(37\,99\,235\,0\.35\)\] {
+  box-shadow: 0 12px 32px -10px color-mix(in srgb, var(--os-accent) 35%, transparent);
+}
+
+[data-accent]:not([data-accent="electric-blue"]) .shadow-\[0_22px_52px_-22px_rgba\(37\,99\,235\,0\.28\)\] {
+  box-shadow: 0 22px 52px -22px color-mix(in srgb, var(--os-accent) 28%, transparent);
+}
+
 [data-theme="slate-contrast"] {
   --os-ice-white: #e9eef5;
-  --os-hairline: rgba(15, 23, 42, 0.15);
-  --os-hairline-strong: rgba(15, 23, 42, 0.24);
+  --os-hairline: rgba(15, 23, 42, 0.16);
+  --os-hairline-strong: rgba(15, 23, 42, 0.28);
+}
+
+/* Wire cool-slate contrast borders to light-surface structural hairlines */
+[data-theme="slate-contrast"] .border-slate-200\/60,
+[data-theme="slate-contrast"] .border-slate-200\/70,
+[data-theme="slate-contrast"] .border-slate-200\/75,
+[data-theme="slate-contrast"] .border-slate-200\/80,
+[data-theme="slate-contrast"] .border-slate-200\/85 {
+  border-color: var(--os-hairline);
+}
+
+[data-theme="slate-contrast"] .border-slate-200\/90,
+[data-theme="slate-contrast"] .border-slate-300\/80,
+[data-theme="slate-contrast"] .border-slate-300\/90 {
+  border-color: var(--os-hairline-strong);
 }
 
 [data-contrast="high"] {
-  --os-hairline: rgba(15, 23, 42, 0.25);
-  --os-hairline-strong: rgba(15, 23, 42, 0.42);
+  --os-hairline: rgba(15, 23, 42, 0.34);
+  --os-hairline-strong: rgba(15, 23, 42, 0.56);
 }
 
+/* Wire high-contrast border setting to light-surface structural borders & dividers.
+   Dark-overlay borders (border-white/10..40) are intentionally excluded. */
+[data-contrast="high"] .border-slate-100,
+[data-contrast="high"] .border-slate-200,
+[data-contrast="high"] .border-slate-200\/60,
+[data-contrast="high"] .border-slate-200\/70,
+[data-contrast="high"] .border-slate-200\/75,
+[data-contrast="high"] .border-slate-200\/80,
+[data-contrast="high"] .border-slate-200\/85,
+[data-contrast="high"] .border-white\/60,
+[data-contrast="high"] .border-white\/70,
+[data-contrast="high"] .border-white\/75 {
+  border-color: var(--os-hairline);
+}
+
+[data-contrast="high"] .border-slate-200\/90,
+[data-contrast="high"] .border-slate-300,
+[data-contrast="high"] .border-slate-300\/80,
+[data-contrast="high"] .border-slate-300\/90,
+[data-contrast="high"] .border-white,
+[data-contrast="high"] .border-white\/80,
+[data-contrast="high"] .border-white\/85,
+[data-contrast="high"] .border-white\/90 {
+  border-color: var(--os-hairline-strong);
+}
+
+[data-contrast="high"] .divide-slate-100 > :not(:last-child),
+[data-contrast="high"] .divide-slate-200\/75 > :not(:last-child),
+[data-contrast="high"] .divide-slate-200\/80 > :not(:last-child) {
+  border-color: var(--os-hairline);
+}
+
+/* Root typography scale: adjust text tokens by 108% without scaling html font-size
+   so spacing, icons, fixed controls, and window geometry remain unchanged. */
+:root {
+  --os-text-scale: 1;
+}
+
+html[data-text-scale="large"],
 [data-text-scale="large"] {
-  font-size: 108%;
+  --os-text-scale: 1.08;
+  --text-xs: calc(0.75rem * 1.08);
+  --text-sm: calc(0.875rem * 1.08);
+  --text-base: calc(1rem * 1.08);
+  --text-lg: calc(1.125rem * 1.08);
+  --text-xl: calc(1.25rem * 1.08);
+  --text-2xl: calc(1.5rem * 1.08);
+  --text-3xl: calc(1.875rem * 1.08);
+  --text-4xl: calc(2.25rem * 1.08);
+  --text-5xl: calc(3rem * 1.08);
+}
+
+html[data-text-scale="large"] .text-\[10px\] {
+  font-size: calc(10px * var(--os-text-scale));
+}
+
+html[data-text-scale="large"] .text-\[11px\] {
+  font-size: calc(11px * var(--os-text-scale));
+}
+
+html[data-text-scale="large"] .text-\[13px\] {
+  font-size: calc(13px * var(--os-text-scale));
+}
+
+html[data-text-scale="large"] .text-\[15px\] {
+  font-size: calc(15px * var(--os-text-scale));
 }
 
 [data-density="compact"] .os-density-pad {

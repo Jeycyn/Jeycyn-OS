@@ -58,15 +58,19 @@ export const ArcReactorStage: React.FC<ArcReactorStageProps> = ({
       ? 'w-20 h-20'
       : 'w-28 h-28';
 
+  const accentSoftGlow = 'color-mix(in srgb, var(--os-accent) 62%, #FFFFFF)';
+  const accentPaleTint = 'color-mix(in srgb, var(--os-accent) 14%, #FFFFFF)';
+
   return (
     <div
-      className={`relative w-full h-full ${
-        isWide
-          ? 'min-h-[420px] drop-shadow-[10px_0_24px_rgba(37,99,235,0.08)]'
-          : 'drop-shadow-[0_10px_22px_rgba(37,99,235,0.09)]'
-      }`}
+      className={`relative w-full h-full ${isWide ? 'min-h-[420px]' : ''}`}
+      style={{
+        filter: isWide
+          ? 'drop-shadow(10px 0 24px color-mix(in srgb, var(--os-accent) 8%, transparent))'
+          : 'drop-shadow(0 10px 22px color-mix(in srgb, var(--os-accent) 9%, transparent))',
+      }}
     >
-      {/* Chevron-clipped ice-blue frosted stage */}
+      {/* Chevron-clipped frosted stage */}
       <div
         className={`relative w-full h-full overflow-hidden bg-[#EEF4FC]/85 backdrop-blur-md flex ${
           isWide
@@ -83,7 +87,7 @@ export const ArcReactorStage: React.FC<ArcReactorStageProps> = ({
           className="pointer-events-none absolute inset-0"
           style={{
             backgroundImage:
-              'radial-gradient(circle at 46% 48%, rgba(56,189,248,0.18) 0%, rgba(37,99,235,0.06) 38%, rgba(238,244,252,0) 70%), linear-gradient(to right, rgba(37,99,235,0.045) 1px, transparent 1px), linear-gradient(to bottom, rgba(37,99,235,0.045) 1px, transparent 1px)',
+              'radial-gradient(circle at 46% 48%, color-mix(in srgb, var(--os-accent) 16%, transparent) 0%, color-mix(in srgb, var(--os-accent) 6%, transparent) 38%, rgba(238,244,252,0) 70%), linear-gradient(to right, color-mix(in srgb, var(--os-accent) 4.5%, transparent) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in srgb, var(--os-accent) 4.5%, transparent) 1px, transparent 1px)',
             backgroundSize: '100% 100%, 28px 28px, 28px 28px',
           }}
         />
@@ -99,7 +103,12 @@ export const ArcReactorStage: React.FC<ArcReactorStageProps> = ({
             <polyline
               points="88,0 100,50 88,100"
               fill="none"
-              stroke={isSucking || isProjected ? 'rgba(37,99,235,0.55)' : 'rgba(37,99,235,0.22)'}
+              style={{
+                stroke:
+                  isSucking || isProjected
+                    ? 'color-mix(in srgb, var(--os-accent) 55%, transparent)'
+                    : 'color-mix(in srgb, var(--os-accent) 22%, transparent)',
+              }}
               strokeWidth="0.9"
               vectorEffect="non-scaling-stroke"
             />
@@ -107,7 +116,12 @@ export const ArcReactorStage: React.FC<ArcReactorStageProps> = ({
             <polyline
               points="0,78 50,100 100,78"
               fill="none"
-              stroke={isSucking || isProjected ? 'rgba(37,99,235,0.55)' : 'rgba(37,99,235,0.22)'}
+              style={{
+                stroke:
+                  isSucking || isProjected
+                    ? 'color-mix(in srgb, var(--os-accent) 55%, transparent)'
+                    : 'color-mix(in srgb, var(--os-accent) 22%, transparent)',
+              }}
               strokeWidth="1.2"
               vectorEffect="non-scaling-stroke"
             />
@@ -122,7 +136,7 @@ export const ArcReactorStage: React.FC<ArcReactorStageProps> = ({
             className="pointer-events-none absolute inset-0 rounded-full"
             style={{
               background:
-                'radial-gradient(circle, rgba(56,189,248,0.35) 0%, rgba(37,99,235,0.14) 45%, rgba(37,99,235,0) 72%)',
+                'radial-gradient(circle, color-mix(in srgb, var(--os-accent) 30%, transparent) 0%, color-mix(in srgb, var(--os-accent) 14%, transparent) 45%, transparent 72%)',
             }}
             animate={
               reducedMotion
@@ -166,15 +180,15 @@ export const ArcReactorStage: React.FC<ArcReactorStageProps> = ({
                 <svg
                   viewBox="0 0 220 220"
                   role="img"
-                  aria-label="Jeycyn Solutions arc reactor"
+                  aria-label="Jeffbyron Onyango contact emblem"
                   className="w-full h-full overflow-visible"
                 >
                   <defs>
                     <radialGradient id="jr-core-glow" cx="50%" cy="50%" r="50%">
                       <stop offset="0%" stopColor="#FFFFFF" stopOpacity="1" />
-                      <stop offset="38%" stopColor="#E0F2FE" stopOpacity="0.96" />
-                      <stop offset="68%" stopColor="#38BDF8" stopOpacity="0.6" />
-                      <stop offset="100%" stopColor="#2563EB" stopOpacity="0" />
+                      <stop offset="38%" style={{ stopColor: accentPaleTint }} stopOpacity="0.96" />
+                      <stop offset="68%" style={{ stopColor: accentSoftGlow }} stopOpacity="0.6" />
+                      <stop offset="100%" style={{ stopColor: 'var(--os-accent)' }} stopOpacity="0" />
                     </radialGradient>
                     <linearGradient id="jr-housing" x1="0%" y1="0%" x2="100%" y2="100%">
                       <stop offset="0%" stopColor="#FFFFFF" />
@@ -182,9 +196,9 @@ export const ArcReactorStage: React.FC<ArcReactorStageProps> = ({
                       <stop offset="100%" stopColor="#CBD5E1" />
                     </linearGradient>
                     <linearGradient id="jr-blue-ring" x1="0%" y1="0%" x2="100%" y2="100%">
-                      <stop offset="0%" stopColor="#38BDF8" />
-                      <stop offset="55%" stopColor="#2563EB" />
-                      <stop offset="100%" stopColor="#1D4ED8" />
+                      <stop offset="0%" style={{ stopColor: accentSoftGlow }} />
+                      <stop offset="55%" style={{ stopColor: 'var(--os-accent)' }} />
+                      <stop offset="100%" style={{ stopColor: 'var(--os-accent-hover)' }} />
                     </linearGradient>
                   </defs>
 
@@ -227,7 +241,7 @@ export const ArcReactorStage: React.FC<ArcReactorStageProps> = ({
                       cy="110"
                       r="86"
                       fill="none"
-                      stroke="#2563EB"
+                      style={{ stroke: 'var(--os-accent)' }}
                       strokeOpacity="0.28"
                       strokeWidth="2.5"
                       strokeDasharray="18 14 4 14"
@@ -268,7 +282,7 @@ export const ArcReactorStage: React.FC<ArcReactorStageProps> = ({
                           width="6"
                           height="10"
                           rx="1.5"
-                          fill={isSucking ? '#38BDF8' : '#2563EB'}
+                          style={{ fill: isSucking ? accentSoftGlow : 'var(--os-accent)' }}
                           fillOpacity={isSucking ? '0.95' : '0.78'}
                         />
                       </g>
@@ -350,19 +364,19 @@ export const ArcReactorStage: React.FC<ArcReactorStageProps> = ({
                       points="110,82 135,126 85,126"
                       fill="#FFFFFF"
                       fillOpacity="0.9"
-                      stroke="#2563EB"
+                      style={{ stroke: 'var(--os-accent)' }}
                       strokeWidth="2.4"
                       strokeLinejoin="round"
                     />
                     <polygon
                       points="110,94 123,119 97,119"
-                      fill="#38BDF8"
+                      style={{ fill: accentSoftGlow }}
                       fillOpacity={isSucking ? '0.65' : '0.32'}
                     />
                   </motion.g>
 
                   {/* Precision center pupil */}
-                  <circle cx="110" cy="110" r="6" fill="#FFFFFF" stroke="#2563EB" strokeWidth="2.5" />
+                  <circle cx="110" cy="110" r="6" fill="#FFFFFF" style={{ stroke: 'var(--os-accent)' }} strokeWidth="2.5" />
 
                   {/* Cardinal tick markers */}
                   {[0, 90, 180, 270].map((angle) => (
@@ -410,7 +424,7 @@ export const ArcReactorStage: React.FC<ArcReactorStageProps> = ({
                 <svg
                   viewBox="0 0 220 220"
                   role="img"
-                  aria-label="Jeycyn Solutions projection unit"
+                  aria-label="Jeffbyron Onyango confirmation projection"
                   className="w-full h-full overflow-visible"
                 >
                   <defs>
@@ -424,8 +438,8 @@ export const ArcReactorStage: React.FC<ArcReactorStageProps> = ({
                       <stop offset="100%" stopColor="#1E293B" />
                     </linearGradient>
                     <linearGradient id="jr-eye-glow" x1="0%" y1="0%" x2="0%" y2="100%">
-                      <stop offset="0%" stopColor="#7DD3FC" />
-                      <stop offset="100%" stopColor="#2563EB" />
+                      <stop offset="0%" style={{ stopColor: 'color-mix(in srgb, var(--os-accent) 45%, #FFFFFF)' }} />
+                      <stop offset="100%" style={{ stopColor: 'var(--os-accent)' }} />
                     </linearGradient>
                   </defs>
 
@@ -435,7 +449,7 @@ export const ArcReactorStage: React.FC<ArcReactorStageProps> = ({
                     cy="116"
                     r="86"
                     fill="none"
-                    stroke="#2563EB"
+                    style={{ stroke: 'var(--os-accent)' }}
                     strokeOpacity="0.18"
                     strokeWidth="1.5"
                     strokeDasharray="6 8"
@@ -455,7 +469,7 @@ export const ArcReactorStage: React.FC<ArcReactorStageProps> = ({
                     cx="110"
                     cy="27"
                     r="7"
-                    fill="#2563EB"
+                    style={{ fill: 'var(--os-accent)' }}
                     animate={
                       reducedMotion
                         ? undefined
@@ -463,7 +477,7 @@ export const ArcReactorStage: React.FC<ArcReactorStageProps> = ({
                     }
                     transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
                   />
-                  <circle cx="108" cy="25" r="2.2" fill="#E0F2FE" />
+                  <circle cx="108" cy="25" r="2.2" style={{ fill: accentPaleTint }} />
 
                   {/* Ear / sensor pods */}
                   <rect
@@ -476,7 +490,7 @@ export const ArcReactorStage: React.FC<ArcReactorStageProps> = ({
                     stroke="#CBD5E1"
                     strokeWidth="2"
                   />
-                  <rect x="33" y="109" width="5" height="16" rx="2.5" fill="#2563EB" />
+                  <rect x="33" y="109" width="5" height="16" rx="2.5" style={{ fill: 'var(--os-accent)' }} />
 
                   <rect
                     x="176"
@@ -488,7 +502,7 @@ export const ArcReactorStage: React.FC<ArcReactorStageProps> = ({
                     stroke="#CBD5E1"
                     strokeWidth="2"
                   />
-                  <rect x="182" y="109" width="5" height="16" rx="2.5" fill="#2563EB" />
+                  <rect x="182" y="109" width="5" height="16" rx="2.5" style={{ fill: 'var(--os-accent)' }} />
 
                   {/* Main rounded ice-white visor housing */}
                   <rect
@@ -577,7 +591,7 @@ export const ArcReactorStage: React.FC<ArcReactorStageProps> = ({
                     y1="154"
                     x2="124"
                     y2="154"
-                    stroke="#2563EB"
+                    style={{ stroke: 'var(--os-accent)' }}
                     strokeOpacity={isProjected ? '0.9' : '0.45'}
                     strokeWidth="3.5"
                     strokeLinecap="round"
@@ -589,16 +603,16 @@ export const ArcReactorStage: React.FC<ArcReactorStageProps> = ({
                       cx={isWide ? 186 : 110}
                       cy={isWide ? 111 : 178}
                       r="5"
-                      fill="#38BDF8"
+                      style={{
+                        fill: accentSoftGlow,
+                        originX: isWide ? '186px' : '110px',
+                        originY: isWide ? '111px' : '178px',
+                      }}
                       animate={
                         reducedMotion
                           ? { opacity: 0.9 }
                           : { opacity: [0.65, 1, 0.65], scale: [0.9, 1.35, 0.9] }
                       }
-                      style={{
-                        originX: isWide ? '186px' : '110px',
-                        originY: isWide ? '111px' : '178px',
-                      }}
                       transition={{ duration: 2.1, repeat: Infinity, ease: 'easeInOut' }}
                     />
                   )}
@@ -615,7 +629,7 @@ export const ArcReactorStage: React.FC<ArcReactorStageProps> = ({
           }`}
         >
           <div
-            className={`inline-flex items-center gap-2 font-mono-tabular text-[10px] font-medium tracking-[0.16em] uppercase text-[#2563EB] ${
+            className={`inline-flex items-center gap-2 font-mono-tabular text-[11px] font-medium tracking-[0.16em] uppercase text-[#2563EB] ${
               isWide ? 'justify-center' : 'justify-start'
             }`}
           >
@@ -634,11 +648,6 @@ export const ArcReactorStage: React.FC<ArcReactorStageProps> = ({
           >
             {meta.caption}
           </p>
-          {isWide && availabilityNote && phase === 'idle' && (
-            <p className="text-xs text-slate-600 leading-relaxed pt-1">
-              {availabilityNote}
-            </p>
-          )}
         </div>
       </div>
     </div>

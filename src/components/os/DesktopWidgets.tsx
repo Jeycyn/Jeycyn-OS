@@ -54,13 +54,17 @@ export const DesktopWidgets: React.FC<DesktopWidgetsProps> = ({
     year: 'numeric',
   });
 
+  const taskbarHeight = preferences.taskbarCompact ? 48 : 56;
+
   return (
     <aside
       aria-label="Desktop Widgets"
       onClick={(e) => e.stopPropagation()}
-      className={`os-density-widgets hidden lg:flex flex-col gap-3.5 fixed right-6 z-[5] w-[290px] max-h-[calc(100vh-96px)] overflow-y-auto os-scroll pr-0.5 pointer-events-auto ${
-        taskbarPosition === 'top' ? 'top-20' : 'top-6'
-      }`}
+      style={{
+        top: taskbarPosition === 'top' ? taskbarHeight + 16 : 24,
+        maxHeight: `calc(100dvh - ${taskbarHeight + 40}px)`,
+      }}
+      className="os-density-widgets hidden lg:flex flex-col gap-3.5 fixed right-6 z-[5] w-[290px] overflow-y-auto os-scroll pr-0.5 pointer-events-auto"
     >
       {/* Clock & Date Widget */}
       {widgets.clockDate && (
