@@ -69,8 +69,7 @@ export function createDefaultPreferences(
     iconArrangement: 'snap-grid',
     widgets: {
       clockDate: true,
-      welcomeProfile: true,
-      featuredProject: true,
+      eventsAchievements: true,
       quickLauncher: true,
     },
     taskbarPosition: 'bottom',
@@ -108,12 +107,30 @@ export function loadPreferences(appConfigs: DesktopAppConfigRecord[]): OSPrefere
     const raw = window.localStorage.getItem(PREFS_STORAGE_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<OSPreferences>;
+    const parsedWidgets =
+      parsed.widgets && typeof parsed.widgets === 'object'
+        ? (parsed.widgets as unknown as Record<string, unknown>)
+        : {};
     return {
       ...defaults,
       ...parsed,
+      interfaceDensity:
+        parsed.interfaceDensity === 'compact' || parsed.interfaceDensity === 'comfortable'
+          ? parsed.interfaceDensity
+          : defaults.interfaceDensity,
       widgets: {
-        ...defaults.widgets,
-        ...(parsed.widgets ?? {}),
+        clockDate:
+          typeof parsedWidgets.clockDate === 'boolean'
+            ? parsedWidgets.clockDate
+            : defaults.widgets.clockDate,
+        eventsAchievements:
+          typeof parsedWidgets.eventsAchievements === 'boolean'
+            ? parsedWidgets.eventsAchievements
+            : defaults.widgets.eventsAchievements,
+        quickLauncher:
+          typeof parsedWidgets.quickLauncher === 'boolean'
+            ? parsedWidgets.quickLauncher
+            : defaults.widgets.quickLauncher,
       },
       notifyCategories: {
         ...defaults.notifyCategories,

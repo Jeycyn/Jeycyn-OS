@@ -585,16 +585,28 @@ async function checkLiveAssetReferences(
   fallbackSnapshot: PortfolioContentSnapshot
 ): Promise<{ inUse: boolean; references: string[] }> {
   const client = requireClient();
-  const [profileRes, projectsRes, docsRes, communityRes] = await Promise.all([
+  const [profileRes, projectsRes, docsRes, communityRes, achievementsRes] = await Promise.all([
     client.from('cms_profile').select('avatar_asset_id, media_asset_ids').limit(1).maybeSingle(),
     client.from('cms_projects').select('title, cover_asset_id, gallery_asset_ids'),
     client
       .from('cms_project_documentation')
       .select('project_id, media_asset_ids, gallery_asset_ids, diagrams'),
     client.from('cms_community_activities').select('title, media_asset_ids'),
+    client.from('cms_achievements').select('title, media_asset_ids'),
   ]);
 
-  const queryErr = [profileRes, projectsRes, docsRes, communityRes].find((r) => Boolean(r.error))?.error;
+  const achErr = achievementsRes.error;
+  const achMissingColumn =
+    Boolean(achErr) &&
+    (achErr?.code === '42703' || /media_asset_ids/i.test(achErr?.message ?? ''));
+
+  const queryErr = [
+    profileRes,
+    projectsRes,
+    docsRes,
+    communityRes,
+    ...(achMissingColumn ? [] : [achievementsRes]),
+  ].find((r) => Boolean(r.error))?.error;
   if (queryErr) {
     throw new Error(
       `Safe delete blocked: could not verify live database references (${queryErr.message}).`
@@ -659,6 +671,17 @@ async function checkLiveAssetReferences(
   }>) {
     if (Array.isArray(row.media_asset_ids) && row.media_asset_ids.includes(asset.id)) {
       references.push(`Community: ${row.title ?? 'Untitled'}`);
+    }
+  }
+
+  if (!achMissingColumn) {
+    for (const row of (achievementsRes.data ?? []) as Array<{
+      title?: string;
+      media_asset_ids?: string[] | null;
+    }>) {
+      if (Array.isArray(row.media_asset_ids) && row.media_asset_ids.includes(asset.id)) {
+        references.push(`Achievement: ${row.title ?? 'Untitled'}`);
+      }
     }
   }
 
@@ -743,6 +766,16 @@ export async function deleteExperience(id: string, label: string): Promise<void>
   clearPublicContentCache();
 }
 
+function isMissingStoryColumnError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  const msg = error.message ?? '';
+  return (
+    error.code === '42703' ||
+    error.code === 'PGRST204' ||
+    /(media_asset_ids|video_url|featured|sort_order)/i.test(msg)
+  );
+}
+
 export async function saveAchievement(input: AchievementRecord): Promise<void> {
   const client = requireClient();
   const parsed = achievementSchema.parse(input);
@@ -753,10 +786,20 @@ export async function saveAchievement(input: AchievementRecord): Promise<void> {
     date_label: parsed.dateLabel ?? null,
     summary: parsed.summary,
     verification_url: parsed.verificationUrl ?? null,
+    media_asset_ids: parsed.mediaAssetIds ?? [],
+    video_url: parsed.videoUrl ?? null,
+    featured: Boolean(parsed.featured),
     sort_order: parsed.order,
     published: parsed.published,
   });
-  if (error) throw new Error(error.message);
+  if (error) {
+    if (isMissingStoryColumnError(error)) {
+      throw new Error(
+        'Run migration 0009_events_achievements_stories.sql in Supabase SQL Editor to enable achievement posters, videos, and featured pinning.'
+      );
+    }
+    throw new Error(error.message);
+  }
   await logAudit('upsert', 'achievements', parsed.id, `Saved achievement "${parsed.title}"`);
   clearPublicContentCache();
 }
@@ -783,12 +826,22 @@ export async function saveCommunityActivity(input: CommunityActivityRecord): Pro
     summary: parsed.summary,
     impact_notes: parsed.impactNotes ?? null,
     participants_or_reach: parsed.participantsOrReach ?? null,
-    media_asset_ids: parsed.mediaAssetIds,
+    media_asset_ids: parsed.mediaAssetIds ?? [],
     external_url: parsed.externalUrl ?? null,
+    video_url: parsed.videoUrl ?? null,
+    featured: Boolean(parsed.featured),
+    sort_order: parsed.order ?? 0,
     status: parsed.status,
     published: isPublished,
   });
-  if (error) throw new Error(error.message);
+  if (error) {
+    if (isMissingStoryColumnError(error)) {
+      throw new Error(
+        'Run migration 0009_events_achievements_stories.sql in Supabase SQL Editor to enable event videos, featured pinning, and ordering.'
+      );
+    }
+    throw new Error(error.message);
+  }
   await logAudit(
     parsed.status,
     'community_activities',

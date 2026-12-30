@@ -177,6 +177,11 @@ export function mapAchievementRow(row: Record<string, unknown>): AchievementReco
     dateLabel: row.date_label ? String(row.date_label) : undefined,
     summary: String(row.summary),
     verificationUrl: row.verification_url ? String(row.verification_url) : undefined,
+    mediaAssetIds: Array.isArray(row.media_asset_ids)
+      ? (row.media_asset_ids as string[])
+      : [],
+    videoUrl: row.video_url ? String(row.video_url) : undefined,
+    featured: Boolean(row.featured),
     order: Number(row.sort_order ?? 0),
     published: Boolean(row.published),
     updatedAt: String(row.updated_at ?? new Date().toISOString()),
@@ -201,7 +206,10 @@ export function mapCommunityRow(row: Record<string, unknown>): CommunityActivity
     mediaAssetIds: Array.isArray(row.media_asset_ids)
       ? (row.media_asset_ids as string[])
       : [],
+    videoUrl: row.video_url ? String(row.video_url) : undefined,
     externalUrl: row.external_url ? String(row.external_url) : undefined,
+    featured: Boolean(row.featured),
+    order: Number(row.sort_order ?? 0),
     status: (row.status as PublicationStatus) ?? (row.published ? 'published' : 'draft'),
     published: Boolean(row.published),
     updatedAt: String(row.updated_at ?? new Date().toISOString()),

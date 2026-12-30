@@ -52,15 +52,18 @@ function isSafeMp4VideoUrl(rawUrl?: string | null): string | undefined {
   }
 }
 
-function resolveActivityMedia(
-  activity: CommunityActivityRecord,
+function resolveStoryMedia(
+  mediaAssetIds: string[] | undefined,
+  fallbackTitle: string,
+  explicitVideoUrl: string | undefined,
+  fallbackExternalUrl: string | undefined,
   repository: ContentRepository
 ): { posterUrl?: string; posterAlt?: string; videoUrl?: string } {
   let posterUrl: string | undefined;
   let posterAlt: string | undefined;
-  let videoUrl: string | undefined;
+  let videoUrl = isSafeMp4VideoUrl(explicitVideoUrl);
 
-  for (const assetId of activity.mediaAssetIds ?? []) {
+  for (const assetId of mediaAssetIds ?? []) {
     const asset = repository.getMediaAsset(assetId);
     if (!asset || asset.visibility === 'private') continue;
 
@@ -73,14 +76,14 @@ function resolveActivityMedia(
       const safeImg = sanitizeMediaSrc(asset.url);
       if (safeImg) {
         posterUrl = safeImg;
-        posterAlt = asset.alt?.trim() || activity.title;
+        posterAlt = asset.alt?.trim() || fallbackTitle;
       }
     }
   }
 
-  // Fallback check: if an existing record places a direct https .mp4 URL in externalUrl.
+  // Fallback check: if an existing record places a direct https .mp4 URL in externalUrl/verificationUrl.
   if (!videoUrl) {
-    videoUrl = isSafeMp4VideoUrl(activity.externalUrl);
+    videoUrl = isSafeMp4VideoUrl(fallbackExternalUrl);
   }
 
   return { posterUrl, posterAlt, videoUrl };
@@ -90,7 +93,13 @@ function buildEventStoryItem(
   activity: CommunityActivityRecord,
   repository: ContentRepository
 ): StoryItem {
-  const { posterUrl, posterAlt, videoUrl } = resolveActivityMedia(activity, repository);
+  const { posterUrl, posterAlt, videoUrl } = resolveStoryMedia(
+    activity.mediaAssetIds,
+    activity.title,
+    activity.videoUrl,
+    activity.externalUrl,
+    repository
+  );
   const safeExternal = sanitizeHttpUrl(activity.externalUrl);
   const nonVideoExternal = safeExternal && safeExternal !== videoUrl ? safeExternal : undefined;
 
@@ -114,8 +123,17 @@ function buildEventStoryItem(
   };
 }
 
-function buildAchievementStoryItem(achievement: AchievementRecord): StoryItem {
-  const videoUrl = isSafeMp4VideoUrl(achievement.verificationUrl);
+function buildAchievementStoryItem(
+  achievement: AchievementRecord,
+  repository: ContentRepository
+): StoryItem {
+  const { posterUrl, posterAlt, videoUrl } = resolveStoryMedia(
+    achievement.mediaAssetIds,
+    achievement.title,
+    achievement.videoUrl,
+    achievement.verificationUrl,
+    repository
+  );
   const safeExternal = sanitizeHttpUrl(achievement.verificationUrl);
   const nonVideoExternal = safeExternal && safeExternal !== videoUrl ? safeExternal : undefined;
 
@@ -127,6 +145,8 @@ function buildAchievementStoryItem(achievement: AchievementRecord): StoryItem {
     dateLabel: achievement.dateLabel || undefined,
     venueOrIssuer: achievement.issuerOrContext || undefined,
     description: achievement.summary,
+    posterUrl,
+    posterAlt,
     videoUrl,
     externalUrl: nonVideoExternal,
     sourceId: achievement.id,
@@ -147,7 +167,7 @@ export function getStoryItemsFromRepository(repository: ContentRepository): {
     .map((activity) => buildEventStoryItem(activity, repository));
   const achievements = repository
     .getAchievements()
-    .map((achievement) => buildAchievementStoryItem(achievement));
+    .map((achievement) => buildAchievementStoryItem(achievement, repository));
 
   return {
     events,

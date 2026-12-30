@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   Activity,
   Bell,
@@ -15,6 +15,11 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { useContent } from '../../cms/ContentContext';
+import {
+  formatContentSourceStatus,
+  formatNetworkStatus,
+  formatServerStatus,
+} from '../../os/statusLabels';
 import { useSystem } from '../../os/SystemContext';
 import { useWindowManager } from '../../os/WindowManagerContext';
 
@@ -23,7 +28,7 @@ interface QuickSettingsPanelProps {
 }
 
 export const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({ onMinimizeAll }) => {
-  const { connectionSource, lastSyncedAt } = useContent();
+  const { connectionSource, status: contentStatus, lastSyncedAt } = useContent();
   const { preferences, updatePreferences, openSettingsTab } = useWindowManager();
   const {
     quickSettingsOpen,
@@ -35,6 +40,28 @@ export const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({ onMinimi
     refreshSystemStatus,
   } = useSystem();
 
+  const panelRef = useRef<HTMLDivElement>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+  const navigatedRef = useRef(false);
+
+  useEffect(() => {
+    if (!quickSettingsOpen) {
+      if (!navigatedRef.current && prevFocusRef.current && document.contains(prevFocusRef.current)) {
+        prevFocusRef.current.focus();
+      }
+      navigatedRef.current = false;
+      return;
+    }
+
+    prevFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    navigatedRef.current = false;
+    const timer = window.setTimeout(() => {
+      panelRef.current?.focus();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [quickSettingsOpen]);
+
   if (!quickSettingsOpen) return null;
 
   const isTopBar = preferences.taskbarPosition === 'top';
@@ -42,23 +69,20 @@ export const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({ onMinimi
     ? 'bg-white/92 backdrop-blur-2xl'
     : 'bg-white';
 
-  const cmsLabel =
-    connectionSource === 'supabase-live'
-      ? 'Supabase Live CMS'
-      : connectionSource === 'supabase-error'
-        ? 'CMS Sync Error'
-        : 'Verified Baseline Snapshot';
-
+  const contentSourceLabel = formatContentSourceStatus(connectionSource, contentStatus);
+  const serverLabel = formatServerStatus(backendHealthStatus, backendHealth?.ok);
   const syncedTimeLabel = lastSyncedAt
     ? new Date(lastSyncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : 'Not synced';
+    : 'Not yet updated';
 
   return (
     <div
+      ref={panelRef}
+      tabIndex={-1}
       role="dialog"
       aria-label="System Status & Quick Settings"
       onClick={(e) => e.stopPropagation()}
-      className={`fixed right-3 z-50 w-[min(340px,calc(100vw-1.5rem))] rounded-2xl border border-slate-200/90 shadow-[0_24px_60px_-15px_rgba(15,23,42,0.22)] overflow-hidden text-xs ${surfaceClass} ${
+      className={`fixed right-3 z-50 w-[min(340px,calc(100vw-1.5rem))] rounded-2xl border border-slate-200/90 shadow-[0_24px_60px_-15px_rgba(15,23,42,0.22)] overflow-hidden text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 ${surfaceClass} ${
         isTopBar ? 'top-16' : 'bottom-16'
       }`}
     >
@@ -73,7 +97,7 @@ export const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({ onMinimi
             type="button"
             onClick={() => void refreshSystemStatus(true)}
             disabled={pendingOperationsCount > 0}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white text-[11px] font-medium text-slate-700 hover:text-[#2563EB] disabled:opacity-50"
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white text-[11px] font-medium text-slate-700 hover:text-[#2563EB] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
           >
             <RefreshCw size={11} className={pendingOperationsCount > 0 ? 'animate-spin' : ''} />
             <span>Verify</span>
@@ -91,7 +115,7 @@ export const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({ onMinimi
               Network
             </span>
             <span className="font-medium text-[#0F172A]">
-              {isBrowserOnline ? 'Browser Online' : 'Offline'}
+              {formatNetworkStatus(isBrowserOnline)}
             </span>
           </div>
 
@@ -100,22 +124,16 @@ export const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({ onMinimi
               <Server
                 size={12}
                 className={
-                  backendHealthStatus === 'connected'
+                  backendHealthStatus === 'connected' && backendHealth?.ok !== false
                     ? 'text-emerald-600'
                     : backendHealthStatus === 'checking'
                       ? 'text-amber-500'
                       : 'text-rose-600'
                 }
               />
-              Backend API
+              Server Status
             </span>
-            <span className="font-medium text-[#0F172A]">
-              {backendHealthStatus === 'connected'
-                ? 'Express Healthy'
-                : backendHealthStatus === 'checking'
-                  ? 'Checking…'
-                  : 'Unreachable'}
-            </span>
+            <span className="font-medium text-[#0F172A]">{serverLabel}</span>
           </div>
 
           <div className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/70">
@@ -123,20 +141,23 @@ export const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({ onMinimi
               <CheckCircle2
                 size={12}
                 className={
-                  connectionSource === 'supabase-error' ? 'text-rose-600' : 'text-[#2563EB]'
+                  contentStatus === 'loading'
+                    ? 'text-amber-500'
+                    : connectionSource === 'supabase-error'
+                      ? 'text-rose-600'
+                      : 'text-[#2563EB]'
                 }
               />
-              CMS Source
+              Content Source
             </span>
             <span className="font-medium text-[#0F172A] truncate max-w-[165px]">
-              {cmsLabel}
+              {contentSourceLabel}
             </span>
           </div>
         </div>
 
-        <div className="flex items-center justify-between text-[10px] text-slate-500 font-mono-tabular px-0.5">
-          <span>{backendHealth?.ok ? 'Readiness: OK' : 'Readiness: Pending'}</span>
-          <span>Synced {syncedTimeLabel}</span>
+        <div className="flex items-center justify-end text-[10px] text-slate-500 font-mono-tabular px-0.5">
+          <span>Updated {syncedTimeLabel}</span>
         </div>
       </div>
 
@@ -144,10 +165,11 @@ export const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({ onMinimi
       <div className="p-3 grid grid-cols-2 gap-2">
         <button
           type="button"
+          aria-pressed={preferences.elevatedGlassSurfaces}
           onClick={() =>
             updatePreferences({ elevatedGlassSurfaces: !preferences.elevatedGlassSurfaces })
           }
-          className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-left transition-colors ${
+          className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 ${
             preferences.elevatedGlassSurfaces
               ? 'border-[#2563EB]/40 bg-[#2563EB]/8 text-[#0F172A]'
               : 'border-slate-200 bg-white text-slate-600'
@@ -159,8 +181,9 @@ export const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({ onMinimi
 
         <button
           type="button"
+          aria-pressed={preferences.showDesktopIcons}
           onClick={() => updatePreferences({ showDesktopIcons: !preferences.showDesktopIcons })}
-          className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-left transition-colors ${
+          className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 ${
             preferences.showDesktopIcons
               ? 'border-[#2563EB]/40 bg-[#2563EB]/8 text-[#0F172A]'
               : 'border-slate-200 bg-white text-slate-600'
@@ -176,10 +199,11 @@ export const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({ onMinimi
 
         <button
           type="button"
+          aria-pressed={preferences.notificationsEnabled}
           onClick={() =>
             updatePreferences({ notificationsEnabled: !preferences.notificationsEnabled })
           }
-          className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-left transition-colors ${
+          className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 ${
             preferences.notificationsEnabled
               ? 'border-[#2563EB]/40 bg-[#2563EB]/8 text-[#0F172A]'
               : 'border-slate-200 bg-white text-slate-600'
@@ -198,10 +222,11 @@ export const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({ onMinimi
         <button
           type="button"
           onClick={() => {
+            navigatedRef.current = true;
             onMinimizeAll();
             setQuickSettingsOpen(false);
           }}
-          className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:border-[#2563EB]/40 text-left transition-colors"
+          className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:border-[#2563EB]/40 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
         >
           <Minimize2 size={13} className="text-slate-500 shrink-0" />
           <span className="text-[11px] font-medium truncate">Show Desktop</span>
@@ -213,10 +238,11 @@ export const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({ onMinimi
         <button
           type="button"
           onClick={() => {
+            navigatedRef.current = true;
             setQuickSettingsOpen(false);
             openSettingsTab('appearance');
           }}
-          className="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl border border-slate-200 bg-white hover:border-[#2563EB]/40 hover:text-[#2563EB] text-xs font-medium text-[#0F172A] transition-colors"
+          className="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl border border-slate-200 bg-white hover:border-[#2563EB]/40 hover:text-[#2563EB] text-xs font-medium text-[#0F172A] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
         >
           <SlidersHorizontal size={13} />
           <span>Open System Settings</span>

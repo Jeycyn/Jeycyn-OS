@@ -269,6 +269,12 @@ export function findAssetReferences(
     }
   }
 
+  for (const achievement of snapshot.achievements) {
+    if (achievement.mediaAssetIds?.includes(assetId)) {
+      references.push(`Achievement: ${achievement.title}`);
+    }
+  }
+
   return {
     inUse: references.length > 0,
     references,
@@ -277,7 +283,7 @@ export function findAssetReferences(
 
 /**
  * Returns uploaded media assets that are not currently referenced by profile,
- * projects, project documentation, or community activities.
+ * projects, project documentation, community activities, or achievements.
  */
 export function getOrphanMediaAssets(snapshot: PortfolioContentSnapshot) {
   return Object.values(snapshot.mediaAssets).filter((asset) => {

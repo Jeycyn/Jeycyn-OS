@@ -82,7 +82,7 @@ export const ProjectsApp: React.FC = () => {
     return (
       <div className="p-6 sm:p-8 h-full overflow-y-auto os-scroll bg-white/75">
         <ContentErrorState
-          message={error ?? 'Projects catalog could not be retrieved.'}
+          message={error ?? 'Projects could not be loaded right now.'}
           onRetry={retry}
         />
       </div>
@@ -217,23 +217,14 @@ export const ProjectsApp: React.FC = () => {
             <ContentEmptyState
               title={
                 allProjects.length === 0
-                  ? 'Projects Library — Awaiting Published Records'
+                  ? 'No projects published yet'
                   : 'No projects match your active filters'
               }
               description={
                 allProjects.length === 0
-                  ? 'Published projects across Software Lab, Cloud Studio, AI Lab, Robotics Lab, and Security Centre will appear here with searchable tags, media galleries, and full inline documentation.'
-                  : 'Adjust or reset your search terms and specialty filter to inspect available records.'
+                  ? 'Published projects across Software Lab, Cloud Studio, AI Lab, Robotics Lab and Security Centre will appear here with searchable tags, media galleries and full case studies.'
+                  : 'Adjust or clear your search terms and filter to view available projects.'
               }
-              collectionKey="projects"
-              schemaFields={[
-                'title',
-                'specialtyId',
-                'technologies',
-                'galleryAssetIds',
-                'repositoryUrl',
-                'liveUrl',
-              ]}
               actionLabel={hasActiveFilters ? 'Clear All Filters' : undefined}
               onAction={
                 hasActiveFilters

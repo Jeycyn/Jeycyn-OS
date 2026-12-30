@@ -65,7 +65,7 @@ export const CommunityApp: React.FC = () => {
     return (
       <div className="p-6 sm:p-8 h-full overflow-y-auto os-scroll bg-white/75">
         <ContentErrorState
-          message={error ?? 'Community records could not be retrieved.'}
+          message={error ?? 'Community updates could not be loaded right now.'}
           onRetry={retry}
         />
       </div>
@@ -90,7 +90,7 @@ export const CommunityApp: React.FC = () => {
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F172A] hover:text-[#2563EB] transition-colors"
           >
             <ArrowLeft size={14} />
-            <span>Back to Community Log</span>
+            <span>Back to Community</span>
           </button>
 
           {(() => {
@@ -214,16 +214,8 @@ export const CommunityApp: React.FC = () => {
 
           {filteredActivities.length === 0 ? (
             <ContentEmptyState
-              title="Community Collection — Awaiting Published Activities"
-              description="Verified education programs, workshops, collaborations, mentorship cohorts, speaking engagements, and impact documentation will appear here once published in the private CMS."
-              collectionKey="community_activities"
-              schemaFields={[
-                'activityType (education | event | collaboration | mentorship | talk | open-source)',
-                'title',
-                'organizationOrVenue',
-                'dateLabel',
-                'impactNotes',
-              ]}
+              title="No community activities published yet"
+              description="Education programmes, workshops, collaborations, mentorship cohorts and speaking engagements will appear here once shared."
               actionLabel={filter !== 'all' ? 'View All Categories' : undefined}
               onAction={filter !== 'all' ? () => setFilter('all') : undefined}
             />

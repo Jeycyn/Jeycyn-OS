@@ -35,7 +35,7 @@ export const EventsAchievementsWidget: React.FC<EventsAchievementsWidgetProps> =
       data-events-centre="true"
       tabIndex={-1}
       aria-label="Events and Achievements Centre"
-      className={`p-3.5 rounded-3xl bg-white/72 backdrop-blur-xl border shadow-[0_20px_50px_-16px_rgba(15,23,42,0.18)] focus:outline-none transition-all ${
+      className={`os-density-widget-card p-3.5 rounded-3xl bg-white/72 backdrop-blur-xl border shadow-[0_20px_50px_-16px_rgba(15,23,42,0.18)] focus:outline-none transition-all ${
         highlighted
           ? 'border-[#2563EB]/65 ring-2 ring-[#2563EB]/30'
           : 'border-white/85'

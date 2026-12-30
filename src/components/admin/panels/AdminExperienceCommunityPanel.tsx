@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Film, Image as ImageIcon, Plus, Star, Trash2, X } from 'lucide-react';
 import {
   deleteAchievement,
   deleteCommunityActivity,
@@ -13,6 +13,7 @@ import {
   CommunityActivityRecord,
   CommunityActivityType,
   ExperienceRecord,
+  MediaAssetRecord,
   PortfolioContentSnapshot,
   PublicationStatus,
 } from '../../../cms/schema';
@@ -21,6 +22,142 @@ interface PanelProps {
   snapshot: PortfolioContentSnapshot;
   onReload: () => Promise<void>;
 }
+
+interface MediaAttachmentPickerProps {
+  mediaAssets: Record<string, MediaAssetRecord>;
+  selectedIds: string[];
+  onChange: (nextIds: string[]) => void;
+  helperText?: string;
+}
+
+const MAX_ATTACHED_MEDIA = 20;
+
+const MediaAttachmentPicker: React.FC<MediaAttachmentPickerProps> = ({
+  mediaAssets,
+  selectedIds,
+  onChange,
+  helperText,
+}) => {
+  const [selectedCandidateId, setSelectedCandidateId] = useState('');
+
+  const availableAssets = useMemo(
+    () =>
+      Object.values(mediaAssets).filter((asset) => {
+        if (asset.visibility === 'private') return false;
+        const mime = asset.mimeType?.toLowerCase() ?? '';
+        const isImage = mime.startsWith('image/');
+        const isMp4 = mime === 'video/mp4';
+        return isImage || isMp4;
+      }),
+    [mediaAssets]
+  );
+
+  const attachedAssets = selectedIds
+    .map((id) => mediaAssets[id])
+    .filter((asset): asset is MediaAssetRecord => Boolean(asset));
+
+  const addOptions = availableAssets.filter((asset) => !selectedIds.includes(asset.id));
+
+  const handleAdd = () => {
+    if (!selectedCandidateId) return;
+    if (selectedIds.includes(selectedCandidateId) || selectedIds.length >= MAX_ATTACHED_MEDIA) {
+      return;
+    }
+    onChange([...selectedIds, selectedCandidateId]);
+    setSelectedCandidateId('');
+  };
+
+  const handleRemove = (id: string) => {
+    onChange(selectedIds.filter((existing) => existing !== id));
+  };
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="text-xs font-semibold text-[#0F172A]">
+            Poster Image &amp; Story Video ({selectedIds.length}/{MAX_ATTACHED_MEDIA})
+          </div>
+          {helperText && <p className="text-[11px] text-slate-500 mt-0.5">{helperText}</p>}
+        </div>
+      </div>
+
+      {attachedAssets.length > 0 ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {attachedAssets.map((asset) => {
+            const isVideo = asset.mimeType?.toLowerCase() === 'video/mp4';
+            return (
+              <div
+                key={asset.id}
+                className="flex items-center gap-2.5 p-2 rounded-lg border border-slate-200 bg-white"
+              >
+                <div className="w-10 h-10 rounded-md overflow-hidden bg-slate-100 shrink-0 flex items-center justify-center text-slate-500">
+                  {isVideo ? (
+                    <Film size={16} />
+                  ) : asset.url ? (
+                    <img
+                      src={asset.url}
+                      alt={asset.alt || asset.title}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <ImageIcon size={16} />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-medium text-[#0F172A] truncate">{asset.title}</div>
+                  <div className="text-[10px] text-slate-500 uppercase tracking-wide">
+                    {isVideo ? 'MP4 Video' : 'Poster Image'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleRemove(asset.id)}
+                  className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                  aria-label={`Remove ${asset.title}`}
+                >
+                  <X size={13} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="text-[11px] text-slate-500">
+          No media attached yet. Upload images or MP4 files in Media Library to attach them here.
+        </p>
+      )}
+
+      {addOptions.length > 0 && selectedIds.length < MAX_ATTACHED_MEDIA && (
+        <div className="flex flex-col sm:flex-row gap-2">
+          <select
+            value={selectedCandidateId}
+            onChange={(e) => setSelectedCandidateId(e.target.value)}
+            className="flex-1 px-3 py-1.5 text-xs rounded-lg border border-slate-200 bg-white"
+          >
+            <option value="">Select a public image or MP4 from Media Library...</option>
+            {addOptions.map((asset) => {
+              const isVideo = asset.mimeType?.toLowerCase() === 'video/mp4';
+              return (
+                <option key={asset.id} value={asset.id}>
+                  [{isVideo ? 'Video' : 'Image'}] {asset.title}
+                </option>
+              );
+            })}
+          </select>
+          <button
+            type="button"
+            onClick={handleAdd}
+            disabled={!selectedCandidateId}
+            className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-[#0F172A] disabled:opacity-50"
+          >
+            Attach
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
 
 export const AdminExperienceAchievementsPanel: React.FC<PanelProps> = ({
   snapshot,
@@ -155,6 +292,9 @@ export const AdminExperienceAchievementsPanel: React.FC<PanelProps> = ({
                   dateLabel: '',
                   summary: '',
                   verificationUrl: '',
+                  mediaAssetIds: [],
+                  videoUrl: '',
+                  featured: false,
                   order: snapshot.achievements.length + 1,
                   published: false,
                   updatedAt: new Date().toISOString(),
@@ -324,6 +464,28 @@ export const AdminExperienceAchievementsPanel: React.FC<PanelProps> = ({
               }
               className="px-3 py-2 text-sm rounded-lg border border-slate-200"
             />
+            <input
+              type="number"
+              min={0}
+              max={999}
+              placeholder="Sort Order (lower shows first)"
+              value={editingAch.order}
+              onChange={(e) =>
+                setEditingAch((p) =>
+                  p ? { ...p, order: Math.max(0, Number(e.target.value) || 0) } : null
+                )
+              }
+              className="px-3 py-2 text-sm rounded-lg border border-slate-200"
+            />
+            <input
+              type="url"
+              placeholder="Story Video URL (https://...mp4, optional)"
+              value={editingAch.videoUrl ?? ''}
+              onChange={(e) =>
+                setEditingAch((p) => (p ? { ...p, videoUrl: e.target.value } : null))
+              }
+              className="px-3 py-2 text-sm rounded-lg border border-slate-200"
+            />
           </div>
           <textarea
             rows={3}
@@ -334,17 +496,38 @@ export const AdminExperienceAchievementsPanel: React.FC<PanelProps> = ({
             }
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200"
           />
-          <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
-            <input
-              type="checkbox"
-              checked={editingAch.published}
-              onChange={(e) =>
-                setEditingAch((p) => (p ? { ...p, published: e.target.checked } : null))
-              }
-              className="h-4 w-4 accent-[#2563EB]"
-            />
-            <span>Published to Profile</span>
-          </label>
+          <MediaAttachmentPicker
+            mediaAssets={snapshot.mediaAssets}
+            selectedIds={editingAch.mediaAssetIds ?? []}
+            onChange={(nextIds) =>
+              setEditingAch((p) => (p ? { ...p, mediaAssetIds: nextIds } : null))
+            }
+            helperText="First attached image is used as the widget/story poster; attached MP4 plays inside Story Mode."
+          />
+          <div className="flex flex-wrap gap-4">
+            <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(editingAch.featured)}
+                onChange={(e) =>
+                  setEditingAch((p) => (p ? { ...p, featured: e.target.checked } : null))
+                }
+                className="h-4 w-4 accent-[#2563EB]"
+              />
+              <span>Featured (Pin to top of Achievements widget)</span>
+            </label>
+            <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
+              <input
+                type="checkbox"
+                checked={editingAch.published}
+                onChange={(e) =>
+                  setEditingAch((p) => (p ? { ...p, published: e.target.checked } : null))
+                }
+                className="h-4 w-4 accent-[#2563EB]"
+              />
+              <span>Published to Profile &amp; Desktop Widget</span>
+            </label>
+          </div>
           <div className="flex justify-end gap-2">
             <button
               type="button"
@@ -414,15 +597,31 @@ export const AdminExperienceAchievementsPanel: React.FC<PanelProps> = ({
           snapshot.achievements.map((ach) => (
             <div key={ach.id} className="p-4 flex items-center justify-between gap-4">
               <div>
-                <div className="text-sm font-semibold text-[#0F172A]">{ach.title}</div>
+                <div className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">
+                  <span>{ach.title}</span>
+                  {ach.featured && (
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-medium">
+                      <Star size={10} />
+                      Featured
+                    </span>
+                  )}
+                </div>
                 <div className="text-xs text-slate-500">
-                  {ach.issuerOrContext ?? 'General'} · {ach.published ? 'Published' : 'Draft'}
+                  {ach.issuerOrContext ?? 'General'} · #{ach.order} ·{' '}
+                  {ach.published ? 'Published' : 'Draft'}
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setEditingAch({ ...ach })}
+                  onClick={() =>
+                    setEditingAch({
+                      ...ach,
+                      mediaAssetIds: ach.mediaAssetIds ?? [],
+                      videoUrl: ach.videoUrl ?? '',
+                      featured: Boolean(ach.featured),
+                    })
+                  }
                   className="px-3 py-1 text-xs rounded-md border border-slate-200"
                 >
                   Edit
@@ -517,7 +716,7 @@ export const AdminCommunityPanel: React.FC<PanelProps> = ({ snapshot, onReload }
           onClick={() =>
             setEditing({
               id: `comm-${crypto.randomUUID().slice(0, 8)}`,
-              activityType: 'education',
+              activityType: 'event',
               title: '',
               organizationOrVenue: '',
               roleLabel: '',
@@ -527,6 +726,9 @@ export const AdminCommunityPanel: React.FC<PanelProps> = ({ snapshot, onReload }
               participantsOrReach: '',
               mediaAssetIds: [],
               externalUrl: '',
+              videoUrl: '',
+              featured: false,
+              order: snapshot.communityActivities.length + 1,
               status: 'draft',
               published: false,
               updatedAt: new Date().toISOString(),
@@ -614,6 +816,37 @@ export const AdminCommunityPanel: React.FC<PanelProps> = ({ snapshot, onReload }
               }
               className="px-3 py-2 text-sm rounded-lg border border-slate-200"
             />
+            <input
+              type="text"
+              placeholder="Hosted By / Reach (e.g. Hosted by DevFest · 120 attendees)"
+              value={editing.participantsOrReach ?? ''}
+              onChange={(e) =>
+                setEditing((c) => (c ? { ...c, participantsOrReach: e.target.value } : null))
+              }
+              className="px-3 py-2 text-sm rounded-lg border border-slate-200"
+            />
+            <input
+              type="number"
+              min={0}
+              max={999}
+              placeholder="Sort Order (lower shows first)"
+              value={editing.order ?? 0}
+              onChange={(e) =>
+                setEditing((c) =>
+                  c ? { ...c, order: Math.max(0, Number(e.target.value) || 0) } : null
+                )
+              }
+              className="px-3 py-2 text-sm rounded-lg border border-slate-200"
+            />
+            <input
+              type="url"
+              placeholder="Story Video URL (https://...mp4, optional)"
+              value={editing.videoUrl ?? ''}
+              onChange={(e) =>
+                setEditing((c) => (c ? { ...c, videoUrl: e.target.value } : null))
+              }
+              className="px-3 py-2 text-sm rounded-lg border border-slate-200 md:col-span-2"
+            />
           </div>
 
           <textarea
@@ -633,6 +866,33 @@ export const AdminCommunityPanel: React.FC<PanelProps> = ({ snapshot, onReload }
             }
             className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200"
           />
+
+          <MediaAttachmentPicker
+            mediaAssets={snapshot.mediaAssets}
+            selectedIds={editing.mediaAssetIds ?? []}
+            onChange={(nextIds) =>
+              setEditing((c) => (c ? { ...c, mediaAssetIds: nextIds } : null))
+            }
+            helperText="First attached image is used as the Events widget card poster; attached MP4 plays in Story Mode."
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="inline-flex items-center gap-2 text-xs font-medium cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(editing.featured)}
+                onChange={(e) =>
+                  setEditing((c) => (c ? { ...c, featured: e.target.checked } : null))
+                }
+                className="h-4 w-4 accent-[#2563EB]"
+              />
+              <span>Featured (Pin to top of Events widget)</span>
+            </label>
+            <p className="text-[11px] text-slate-500">
+              Click <span className="font-semibold text-[#0F172A]">Publish</span> to show this item
+              in the desktop Events &amp; Achievements widget and Story Mode.
+            </p>
+          </div>
 
           <div className="flex justify-end gap-2">
             <button
@@ -669,16 +929,32 @@ export const AdminCommunityPanel: React.FC<PanelProps> = ({ snapshot, onReload }
           snapshot.communityActivities.map((item) => (
             <div key={item.id} className="p-4 flex items-center justify-between gap-4">
               <div>
-                <div className="text-sm font-semibold text-[#0F172A]">{item.title}</div>
+                <div className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">
+                  <span>{item.title}</span>
+                  {item.featured && (
+                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-medium">
+                      <Star size={10} />
+                      Featured
+                    </span>
+                  )}
+                </div>
                 <div className="text-xs text-slate-500">
-                  {item.activityType} · {item.dateLabel} ·{' '}
+                  {item.activityType} · {item.dateLabel} · #{item.order ?? 0} ·{' '}
                   {item.status ?? (item.published ? 'published' : 'draft')}
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setEditing({ ...item })}
+                  onClick={() =>
+                    setEditing({
+                      ...item,
+                      mediaAssetIds: item.mediaAssetIds ?? [],
+                      videoUrl: item.videoUrl ?? '',
+                      featured: Boolean(item.featured),
+                      order: item.order ?? 0,
+                    })
+                  }
                   className="px-3 py-1 text-xs rounded-md border border-slate-200"
                 >
                   Edit
@@ -718,9 +994,22 @@ export const AdminCommunityPanel: React.FC<PanelProps> = ({ snapshot, onReload }
               <button
                 type="button"
                 onClick={async () => {
-                  await deleteCommunityActivity(confirmDelete.id, confirmDelete.title);
-                  await onReload();
-                  setConfirmDelete(null);
+                  setFeedback(null);
+                  try {
+                    await deleteCommunityActivity(confirmDelete.id, confirmDelete.title);
+                    await onReload();
+                    setFeedback({
+                      kind: 'ok',
+                      text: `Deleted "${confirmDelete.title}".`,
+                    });
+                    setConfirmDelete(null);
+                  } catch (err) {
+                    setFeedback({
+                      kind: 'error',
+                      text: err instanceof Error ? err.message : 'Delete failed.',
+                    });
+                    setConfirmDelete(null);
+                  }
                 }}
                 className="px-4 py-2 text-xs font-semibold rounded-lg bg-rose-600 text-white"
               >

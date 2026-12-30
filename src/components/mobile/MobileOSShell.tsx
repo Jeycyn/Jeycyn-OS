@@ -25,6 +25,11 @@ import {
   searchGlobalContent,
   splitHighlightSegments,
 } from '../../os/searchEngine';
+import {
+  formatContentSourceBadge,
+  formatNetworkStatus,
+  formatServerStatus,
+} from '../../os/statusLabels';
 import { getStoryItemsFromRepository, StoryItem } from '../../os/storyItems';
 import { useSystem } from '../../os/SystemContext';
 import { OSAppId, OSPreferences, SettingsTabId } from '../../os/types';
@@ -81,7 +86,7 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
   onViewStory,
   eventsHighlighted = false,
 }) => {
-  const { repository, connectionSource, lastSyncedAt } = useContent();
+  const { repository, connectionSource, status: contentStatus, lastSyncedAt } = useContent();
   const {
     openWithIntent,
     searchHistory,
@@ -95,6 +100,7 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
     clearNotifications,
     isBrowserOnline,
     backendHealthStatus,
+    backendHealth,
     pendingOperationsCount,
     refreshSystemStatus,
   } = useSystem();
@@ -402,7 +408,7 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                aria-label="Global Search across applications and published portfolio content"
+                aria-label="Search applications and published portfolio content"
                 placeholder="Search apps, projects, docs, specialties…"
                 className="w-full pl-10 pr-10 h-12 text-sm rounded-2xl border border-slate-200 bg-white/90 backdrop-blur-xl text-[#0F172A] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#2563EB]/30"
               />
@@ -568,20 +574,24 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
                 <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50">
                   <span className="text-slate-500">Network</span>
                   <span className="font-medium text-[#0F172A]">
-                    {isBrowserOnline ? 'Browser Online' : 'Offline'}
+                    {formatNetworkStatus(isBrowserOnline)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50">
-                  <span className="text-slate-500">Backend API</span>
-                  <span className="font-medium text-[#0F172A]">{backendHealthStatus}</span>
+                  <span className="text-slate-500">Server Status</span>
+                  <span className="font-medium text-[#0F172A]">
+                    {formatServerStatus(backendHealthStatus, backendHealth?.ok)}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50">
-                  <span className="text-slate-500">CMS Source</span>
-                  <span className="font-medium text-[#0F172A]">{connectionSource}</span>
+                  <span className="text-slate-500">Content Source</span>
+                  <span className="font-medium text-[#0F172A]">
+                    {formatContentSourceBadge(connectionSource, contentStatus)}
+                  </span>
                 </div>
                 {lastSyncedAt && (
                   <div className="text-[11px] font-mono-tabular text-slate-400 px-1">
-                    Last synced {new Date(lastSyncedAt).toLocaleTimeString()}
+                    Updated {new Date(lastSyncedAt).toLocaleTimeString()}
                   </div>
                 )}
               </div>

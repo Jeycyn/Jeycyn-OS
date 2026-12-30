@@ -208,13 +208,20 @@ export class SnapshotContentRepository implements ContentRepository {
   getAchievements(): AchievementRecord[] {
     return [...this.snapshot.achievements]
       .filter((item) => item.published)
-      .sort((a, b) => a.order - b.order);
+      .sort(
+        (a, b) =>
+          Number(Boolean(b.featured)) - Number(Boolean(a.featured)) || a.order - b.order
+      );
   }
 
   getCommunityActivities(): CommunityActivityRecord[] {
-    return this.snapshot.communityActivities.filter(
-      (item) => item.published && (item.status ?? 'published') === 'published'
-    );
+    return [...this.snapshot.communityActivities]
+      .filter((item) => item.published && (item.status ?? 'published') === 'published')
+      .sort(
+        (a, b) =>
+          Number(Boolean(b.featured)) - Number(Boolean(a.featured)) ||
+          (a.order ?? 0) - (b.order ?? 0)
+      );
   }
 
   getContactInformation(): ContactInformationRecord {

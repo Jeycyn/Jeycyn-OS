@@ -7,11 +7,13 @@ import {
   ContactIdempotencyCache,
   extractBearerToken,
   handleContactEnquirySubmission,
+  handleDirectResendContactSubmission,
   isAllowedRequestOrigin,
   isEmailRelayConfigured,
   isPublicSupabaseConfigured,
   isServerSupabaseConfigured,
   normalizeConfiguredAppUrl,
+  normalizeContactRequestBody,
   parseIntEnv,
   resolveSiteOrigin,
   sanitizeServerLogDetail,
@@ -52,7 +54,6 @@ function buildProductionCsp(env: NodeJS.ProcessEnv = process.env): string {
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
     'upgrade-insecure-requests',
   ].join('; ');
 }
@@ -118,7 +119,6 @@ async function startServer() {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-    res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
 
     if (IS_PRODUCTION) {
@@ -225,18 +225,33 @@ async function startServer() {
       // req.ip honours the validated 'trust proxy' setting above.
       const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
 
-      const result = await handleContactEnquirySubmission({
-        body: req.body,
-        ip: clientIp,
-        userAgent: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : '',
-        rateLimiter: contactIpRateLimiter,
-        emailRateLimiter: contactEmailRateLimiter,
-        globalEmailRateLimiter: contactGlobalEmailRateLimiter,
-        idempotencyCache: contactIdempotencyCache,
-        onInternalError: (event, detail) => {
-          structuredServerLog('error', event, { detail: sanitizeServerLogDetail(detail) });
-        },
-      });
+      const normalizedBody = normalizeContactRequestBody(req.body);
+      const useDatabaseFlow = isServerSupabaseConfigured(process.env);
+
+      const result = useDatabaseFlow
+        ? await handleContactEnquirySubmission({
+            body: normalizedBody,
+            ip: clientIp,
+            userAgent: typeof req.headers['user-agent'] === 'string' ? req.headers['user-agent'] : '',
+            rateLimiter: contactIpRateLimiter,
+            emailRateLimiter: contactEmailRateLimiter,
+            globalEmailRateLimiter: contactGlobalEmailRateLimiter,
+            idempotencyCache: contactIdempotencyCache,
+            onInternalError: (event, detail) => {
+              structuredServerLog('error', event, { detail: sanitizeServerLogDetail(detail) });
+            },
+          })
+        : await handleDirectResendContactSubmission({
+            body: normalizedBody,
+            ip: clientIp,
+            rateLimiter: contactIpRateLimiter,
+            emailRateLimiter: contactEmailRateLimiter,
+            globalEmailRateLimiter: contactGlobalEmailRateLimiter,
+            idempotencyCache: contactIdempotencyCache,
+            onInternalError: (event, detail) => {
+              structuredServerLog('error', event, { detail: sanitizeServerLogDetail(detail) });
+            },
+          });
 
       if (result.body.retryAfterSeconds) {
         res.setHeader('Retry-After', String(result.body.retryAfterSeconds));

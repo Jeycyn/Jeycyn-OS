@@ -181,7 +181,7 @@ export const WindowFrame: React.FC<WindowFrameProps> = ({
         onPointerMove={handlePointerMoveTitleBar}
         onPointerUp={handlePointerUpTitleBar}
         onDoubleClick={() => onToggleMaximize(windowState.id)}
-        className={`flex items-center justify-between gap-4 px-4 h-12 shrink-0 border-b select-none ${
+        className={`os-density-titlebar flex items-center justify-between gap-4 px-4 h-12 shrink-0 border-b select-none ${
           isMax ? 'cursor-default' : 'cursor-grab active:cursor-grabbing'
         } ${
           isFocused

@@ -26,11 +26,12 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
         <button
           type="button"
           onClick={() => onSelect(project.id)}
-          className="aspect-[16/9] w-full bg-slate-100 overflow-hidden block text-left"
+          aria-label={`Open ${project.title} documentation`}
+          className="aspect-[16/9] w-full bg-slate-100 overflow-hidden block text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-inset"
         >
           <img
             src={coverSrc}
-            alt={coverAsset.alt}
+            alt={coverAsset.alt || project.title}
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"
@@ -56,7 +57,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
             <button
               type="button"
               onClick={() => onSelect(project.id)}
-              className="text-left focus:outline-none"
+              className="text-left rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
             >
               {project.title}
             </button>
@@ -77,7 +78,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
           <button
             type="button"
             onClick={() => onSelect(project.id)}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] transition-colors rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
           >
             <span>Open Documentation</span>
             <ArrowRight size={13} />
@@ -91,7 +92,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
                 rel="noopener noreferrer"
                 title="View Repository"
                 aria-label={`Open ${project.title} repository`}
-                className="text-slate-400 hover:text-[#0F172A] transition-colors"
+                className="text-slate-400 hover:text-[#0F172A] transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
               >
                 <GitBranch size={14} />
               </a>
@@ -103,7 +104,7 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
                 rel="noopener noreferrer"
                 title="Open Live Link"
                 aria-label={`Open ${project.title} live link`}
-                className="text-slate-400 hover:text-[#2563EB] transition-colors"
+                className="text-slate-400 hover:text-[#2563EB] transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
               >
                 <ExternalLink size={14} />
               </a>

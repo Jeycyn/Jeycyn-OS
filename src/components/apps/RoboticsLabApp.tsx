@@ -71,7 +71,7 @@ export const RoboticsLabApp: React.FC = () => {
     return (
       <div className="p-6 sm:p-8 h-full overflow-y-auto os-scroll bg-white/75">
         <ContentErrorState
-          message={error ?? 'Robotics Lab records could not be retrieved.'}
+          message={error ?? 'Robotics Lab projects could not be loaded right now.'}
           onRetry={retry}
         />
       </div>
@@ -124,7 +124,7 @@ export const RoboticsLabApp: React.FC = () => {
         </div>
 
         <span className="font-mono-tabular text-xs text-slate-500 hidden sm:inline">
-          robotics_lab · {roboticsProjects.length} prototypes
+          {roboticsProjects.length} {roboticsProjects.length === 1 ? 'prototype' : 'prototypes'}
         </span>
       </div>
 
@@ -145,16 +145,8 @@ export const RoboticsLabApp: React.FC = () => {
             <>
               {roboticsProjects.length === 0 ? (
                 <ContentEmptyState
-                  title="Robotics Lab — Awaiting Hardware Prototypes"
-                  description="Autonomous robot builds, actuator tests, schematics, and physical computing documentation assigned to Robotics Lab will render here once published."
-                  collectionKey="projects"
-                  schemaFields={[
-                    'title',
-                    'category',
-                    'technologies',
-                    'hardwareComponents',
-                    'galleryAssetIds',
-                  ]}
+                  title="No robotics prototypes published yet"
+                  description="Autonomous robot builds, actuator tests, schematics and physical computing case studies will appear here once published."
                 />
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -191,10 +183,8 @@ export const RoboticsLabApp: React.FC = () => {
 
               {embeddedProjects.length === 0 ? (
                 <ContentEmptyState
-                  title="Embedded & Arduino Firmware — Awaiting Records"
-                  description="Arduino sketches, microcontroller firmware architectures, sensor-fusion loops, and serial telemetry projects will render here once published."
-                  collectionKey="projects"
-                  schemaFields={['category: Arduino & Firmware', 'codeHighlights', 'implementation']}
+                  title="No embedded firmware projects published yet"
+                  description="Arduino sketches, microcontroller firmware architectures, sensor-fusion loops and telemetry projects will appear here once published."
                 />
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -223,17 +213,14 @@ export const RoboticsLabApp: React.FC = () => {
                   Hardware Components &amp; Subsystems Matrix
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Aggregated from{' '}
-                  <span className="font-mono-tabular">project_documentation.hardwareComponents</span>
+                  Components documented across published Robotics Lab prototypes
                 </p>
               </div>
 
               {hardwareInventory.length === 0 ? (
                 <ContentEmptyState
-                  title="Hardware Bill of Materials — Awaiting Component Specs"
-                  description="Microcontrollers, motor drivers, LiDAR/IMU sensors, and power modules documented inside robotics prototypes will automatically tabulate here."
-                  collectionKey="project_documentation"
-                  schemaFields={['hardwareComponents[].name', 'specification', 'role']}
+                  title="No hardware components listed yet"
+                  description="Microcontrollers, motor drivers, LiDAR/IMU sensors and power modules documented inside robotics prototypes will appear here automatically."
                 />
               ) : (
                 <div className="border border-slate-200/90 rounded-xl overflow-hidden bg-white">

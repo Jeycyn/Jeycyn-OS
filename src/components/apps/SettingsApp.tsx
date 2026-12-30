@@ -16,6 +16,11 @@ import {
 } from 'lucide-react';
 import { useContent } from '../../cms/ContentContext';
 import { BUNDLED_WALLPAPERS } from '../../os/assets';
+import {
+  formatContentSourceBadge,
+  formatNetworkStatus,
+  formatServerStatus,
+} from '../../os/statusLabels';
 import { useSystem } from '../../os/SystemContext';
 import {
   DesktopArrangementMode,
@@ -76,29 +81,41 @@ const ToggleRow: React.FC<ToggleRowProps> = ({
   description,
   checked,
   onToggle,
-}) => (
-  <div className="flex items-center justify-between gap-4 px-4 py-3.5 rounded-xl border border-slate-200/90 bg-white">
-    <div className="min-w-0">
-      <div className="text-sm font-medium text-[#0F172A]">{title}</div>
-      <div className="text-xs text-slate-500 mt-0.5 leading-relaxed">{description}</div>
-    </div>
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      onClick={onToggle}
-      className={`w-10 h-6 rounded-full transition-colors p-0.5 shrink-0 ${
-        checked ? 'bg-[#2563EB]' : 'bg-slate-300'
-      }`}
-    >
-      <span
-        className={`block w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
-          checked ? 'translate-x-4' : 'translate-x-0'
+}) => {
+  const titleId = React.useId();
+  const descriptionId = React.useId();
+
+  return (
+    <div className="os-density-row flex items-center justify-between gap-4 px-4 py-3.5 rounded-xl border border-slate-200/90 bg-white">
+      <div className="min-w-0">
+        <div id={titleId} className="text-sm font-medium text-[#0F172A]">
+          {title}
+        </div>
+        <div id={descriptionId} className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+          {description}
+        </div>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-labelledby={titleId}
+        aria-describedby={descriptionId}
+        onClick={onToggle}
+        className={`w-10 h-6 rounded-full transition-colors p-0.5 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 ${
+          checked ? 'bg-[#2563EB]' : 'bg-slate-300'
         }`}
-      />
-    </button>
-  </div>
-);
+      >
+        <span
+          aria-hidden="true"
+          className={`block w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
+            checked ? 'translate-x-4' : 'translate-x-0'
+          }`}
+        />
+      </button>
+    </div>
+  );
+};
 
 export const SettingsApp: React.FC<SettingsAppProps> = ({
   preferences,
@@ -109,7 +126,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
   onResetAllPreferences,
   onReplayBoot,
 }) => {
-  const { connectionSource, lastSyncedAt } = useContent();
+  const { connectionSource, status: contentStatus, lastSyncedAt } = useContent();
   const { clearSavedWindowLayout } = useWindowManager();
   const {
     searchHistory,
@@ -193,8 +210,8 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
       </nav>
 
       {/* Active Category Panel */}
-      <div className="flex-1 min-w-0 overflow-y-auto os-scroll p-6 sm:p-8">
-        <div className="max-w-2xl space-y-6">
+      <div className="os-density-pad flex-1 min-w-0 overflow-y-auto os-scroll p-6 sm:p-8">
+        <div className="os-density-stack max-w-2xl space-y-6">
           {activeSettingsTab === 'appearance' && (
             <>
               <div>
@@ -244,7 +261,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
               {/* Accent Color */}
               <div className="space-y-2.5">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  System Accent Color
+                  System Accent Colour
                 </h3>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   {ACCENT_SWATCHES.map((swatch) => {
@@ -283,7 +300,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                 <div className="grid grid-cols-2 gap-2.5">
                   {(
                     [
-                      { id: 'comfortable', label: 'Comfortable', desc: 'Balanced editorial spacing' },
+                      { id: 'comfortable', label: 'Comfortable (Default)', desc: 'Balanced editorial spacing' },
                       { id: 'compact', label: 'Compact', desc: 'Tighter workspace padding' },
                     ] as Array<{ id: OSInterfaceDensity; label: string; desc: string }>
                   ).map((d) => (
@@ -380,7 +397,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
               <div>
                 <h2 className="font-display text-xl font-semibold text-[#0F172A]">Desktop</h2>
                 <p className="text-sm text-slate-600 mt-1">
-                  Manage icon visibility, grid behavior, launch gestures, and desktop widgets.
+                  Manage icon visibility, grid behaviour, launch gestures, and desktop widgets.
                 </p>
               </div>
 
@@ -480,9 +497,8 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                   {(
                     [
                       { key: 'clockDate', label: 'Clock & Date Widget' },
-                      { key: 'welcomeProfile', label: 'Identity & Profile Summary' },
-                      { key: 'featuredProject', label: 'Featured Project Card (Deep-Linked)' },
-                      { key: 'quickLauncher', label: 'Quick Application Launcher' },
+                      { key: 'eventsAchievements', label: 'Events & Achievements' },
+                      { key: 'quickLauncher', label: 'Contact & Social Links' },
                     ] as const
                   ).map((w) => (
                     <ToggleRow
@@ -525,7 +541,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                   Taskbar &amp; Start Menu
                 </h2>
                 <p className="text-sm text-slate-600 mt-1">
-                  Configure taskbar dock edge, density, clock precision, and Start Menu behavior.
+                  Configure taskbar dock edge, density, clock precision, and Start Menu behaviour.
                 </p>
               </div>
 
@@ -566,7 +582,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                   }
                 />
                 <ToggleRow
-                  title="Show Global Search Trigger"
+                  title="Show Search Trigger"
                   description="Display quick Search JEYCYN OS pill beside Start"
                   checked={preferences.taskbarShowSearch}
                   onToggle={() =>
@@ -618,14 +634,14 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
 
               <div className="space-y-2.5">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Default Window Launch Behavior
+                  Default Window Launch Behaviour
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   {(
                     [
                       { id: 'cascade', label: 'Cascade', desc: 'Offset staggered placement' },
-                      { id: 'centered', label: 'Centered', desc: 'Open centered on screen' },
-                      { id: 'maximized', label: 'Maximized', desc: 'Fill available workspace' },
+                      { id: 'centered', label: 'Centred', desc: 'Open centred on screen' },
+                      { id: 'maximized', label: 'Maximised', desc: 'Fill available workspace' },
                     ] as Array<{ id: OSWindowLaunchBehavior; label: string; desc: string }>
                   ).map((b) => (
                     <button
@@ -648,7 +664,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
               <div className="space-y-2.5">
                 <ToggleRow
                   title="Remember Window Positions & Sizes"
-                  description="Persist each application's coordinates, size, and maximize state in localStorage"
+                  description="Persist each application's coordinates, size, and maximised state in this browser"
                   checked={preferences.rememberWindowPositions}
                   onToggle={() =>
                     onUpdatePreferences({
@@ -657,8 +673,8 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                   }
                 />
                 <ToggleRow
-                  title="Window Open & Minimize Animations"
-                  description="Animate window transitions smoothly when opening or minimizing"
+                  title="Window Open & Minimise Animations"
+                  description="Animate window transitions smoothly when opening or minimising"
                   checked={preferences.windowAnimations}
                   onToggle={() =>
                     onUpdatePreferences({ windowAnimations: !preferences.windowAnimations })
@@ -720,8 +736,8 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                     }
                   />
                   <ToggleRow
-                    title="CMS Content & Sync Events"
-                    description="Live catalog synchronization failures or manual refresh confirmations"
+                    title="Content & Refresh Events"
+                    description="Live catalogue refresh failures or manual check confirmations"
                     checked={preferences.notifyCategories.content}
                     onToggle={() =>
                       onUpdatePreferences({
@@ -734,7 +750,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                   />
                   <ToggleRow
                     title="Contact & Enquiry Confirmations"
-                    description="Confirmed server persistence and enquiry delivery notifications"
+                    description="Confirmed enquiry receipt and delivery notifications"
                     checked={preferences.notifyCategories.contact}
                     onToggle={() =>
                       onUpdatePreferences({
@@ -785,13 +801,13 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
               <div>
                 <h2 className="font-display text-xl font-semibold text-[#0F172A]">Search</h2>
                 <p className="text-sm text-slate-600 mt-1">
-                  Control Global Search (Ctrl/Cmd + K) indexing limits and local query history.
+                  Control Search JEYCYN OS (Ctrl/Cmd + K) result limits and recent query history.
                 </p>
               </div>
 
               <ToggleRow
-                title="Save Local Search History"
-                description="Store recent queries in browser localStorage for quick re-entry"
+                title="Save Recent Search History"
+                description="Store recent queries in this browser for quick re-entry"
                 checked={preferences.saveSearchHistory}
                 onToggle={() =>
                   onUpdatePreferences({ saveSearchHistory: !preferences.saveSearchHistory })
@@ -821,9 +837,9 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
               </div>
 
               <div className="p-4 rounded-xl border border-slate-200/90 bg-slate-50/70 text-xs text-slate-600 leading-relaxed">
-                Search Scope Notice: Global Search strictly indexes installed OS applications and
-                published public records in <span className="font-mono-tabular">ContentRepository</span>.
-                Draft, archived, and private CMS enquiries are never indexed on the public desktop.
+                Search Scope Notice: Search JEYCYN OS strictly covers available apps and
+                published public content. Draft, archived, and private enquiries are never
+                included on the public desktop.
               </div>
 
               <div>
@@ -915,7 +931,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                   Privacy &amp; Local Storage
                 </h2>
                 <p className="text-sm text-slate-600 mt-1">
-                  Transparent control over browser-stored workspace state and public CMS scope.
+                  Transparent control over browser-stored workspace state and public content scope.
                 </p>
               </div>
 
@@ -930,8 +946,8 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                   <li>Optional saved window coordinates &amp; sizes.</li>
                 </ul>
                 <p className="pt-1 text-slate-500">
-                  No tracking analytics, ad cookies, or private CMS credentials are stored on the
-                  public desktop client.
+                  No tracking analytics, ad cookies, or private credentials are stored on the
+                  public desktop.
                 </p>
               </div>
 
@@ -990,37 +1006,31 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                 <div className="flex items-center justify-between px-4 py-3">
                   <span className="text-slate-500">Environment</span>
                   <span className="font-semibold text-[#0F172A]">
-                    JEYCYN OS · Milestone 6 System Release
+                    JEYCYN OS · Portfolio Desktop
                   </span>
                 </div>
                 <div className="flex items-center justify-between px-4 py-3">
-                  <span className="text-slate-500">Network Connectivity</span>
-                  <span className="font-mono-tabular font-medium text-[#0F172A]">
-                    {isBrowserOnline ? 'Online' : 'Offline'}
+                  <span className="text-slate-500">Network</span>
+                  <span className="font-medium text-[#0F172A]">
+                    {formatNetworkStatus(isBrowserOnline)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between px-4 py-3">
-                  <span className="text-slate-500">Backend API (/api/health)</span>
-                  <span className="font-mono-tabular font-medium text-[#0F172A]">
-                    {backendHealthStatus}
+                  <span className="text-slate-500">Server Status</span>
+                  <span className="font-medium text-[#0F172A]">
+                    {formatServerStatus(backendHealthStatus, backendHealth?.ok)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between px-4 py-3">
-                  <span className="text-slate-500">CMS Content Source</span>
-                  <span className="font-mono-tabular font-medium text-[#0F172A]">
-                    {connectionSource}
+                  <span className="text-slate-500">Content Source</span>
+                  <span className="font-medium text-[#0F172A]">
+                    {formatContentSourceBadge(connectionSource, contentStatus)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between px-4 py-3">
-                  <span className="text-slate-500">API Readiness</span>
+                  <span className="text-slate-500">Last Updated</span>
                   <span className="font-mono-tabular font-medium text-[#0F172A]">
-                    {backendHealth?.ok ? 'OK' : 'Pending'}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between px-4 py-3">
-                  <span className="text-slate-500">Last CMS Sync</span>
-                  <span className="font-mono-tabular font-medium text-[#0F172A]">
-                    {lastSyncedAt ? new Date(lastSyncedAt).toLocaleString() : 'Not synced'}
+                    {lastSyncedAt ? new Date(lastSyncedAt).toLocaleString() : 'Not yet updated'}
                   </span>
                 </div>
               </div>
@@ -1033,7 +1043,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                   className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium bg-[#2563EB] text-white hover:bg-[#1D4ED8] disabled:opacity-50"
                 >
                   <RefreshCw size={13} className={pendingOperationsCount > 0 ? 'animate-spin' : ''} />
-                  Verify Backend &amp; CMS Sync
+                  Check Server &amp; Content Status
                 </button>
                 <button
                   type="button"

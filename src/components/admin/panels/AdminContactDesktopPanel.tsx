@@ -86,7 +86,7 @@ export const AdminContactPanel: React.FC<PanelProps> = ({ snapshot, onReload }) 
           Contact Information &amp; Channels
         </h1>
         <p className="text-sm text-slate-600 mt-0.5">
-          Drives the Contact app, email dispatch, and inquiry topic options.
+          Drives the desktop Contact widget, Contact app, email dispatch, and inquiry topic options.
         </p>
       </div>
 
@@ -179,7 +179,38 @@ export const AdminContactPanel: React.FC<PanelProps> = ({ snapshot, onReload }) 
             >
               Add chat link
             </button>
-            <span className="text-[11px] text-slate-500">Then press Save below. The assistant shows a WhatsApp button automatically.</span>
+            <span className="text-[11px] text-slate-500">Then press Save below. Appears in the desktop Contact widget, Contact app, and assistant.</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-medium text-slate-500 mr-1">Quick add:</span>
+            {[
+              { label: 'LinkedIn', href: 'https://linkedin.com/in/', placeholder: 'linkedin.com/in/your-handle' },
+              { label: 'Instagram', href: 'https://instagram.com/', placeholder: '@handle' },
+              { label: 'GitHub', href: 'https://github.com/', placeholder: 'github.com/username' },
+              { label: 'X', href: 'https://x.com/', placeholder: '@handle' },
+              { label: 'YouTube', href: 'https://youtube.com/@', placeholder: '@channel' },
+              { label: 'Telegram', href: 'https://t.me/', placeholder: '@username' },
+            ].map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() =>
+                  setChannels((prev) => [
+                    ...prev,
+                    {
+                      id: `ch-${crypto.randomUUID().slice(0, 8)}`,
+                      label: preset.label,
+                      value: preset.placeholder,
+                      href: preset.href,
+                    },
+                  ])
+                }
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-[#2563EB]/40 hover:text-[#2563EB] transition-colors"
+              >
+                <Plus size={11} />
+                <span>{preset.label}</span>
+              </button>
+            ))}
           </div>
           {channels.map((ch, idx) => (
             <div key={ch.id} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">

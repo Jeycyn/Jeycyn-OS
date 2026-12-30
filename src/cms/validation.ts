@@ -127,6 +127,26 @@ const safeHttpUrlSchema = z.string().trim().refine(isSafeHttpUrl, {
   message: 'URL must use https:// or http:// protocol.',
 });
 
+export function isSafeHttpsMp4Url(value: string): boolean {
+  if (!isSafeHttpUrl(value)) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' && parsed.pathname.toLowerCase().endsWith('.mp4');
+  } catch {
+    return false;
+  }
+}
+
+const optionalSafeMp4UrlSchema = z
+  .string()
+  .trim()
+  .max(500, 'Video URL must be 500 characters or fewer.')
+  .refine((val) => val === '' || isSafeHttpsMp4Url(val), {
+    message: 'Video URL must be an https:// link ending in .mp4.',
+  })
+  .optional()
+  .transform((val) => (val && val.length > 0 ? val : undefined));
+
 export const professionalLinkSchema = z.object({
   id: z.string().trim().min(1),
   label: z.string().trim().min(1, 'Link label is required').max(80),
@@ -286,6 +306,9 @@ export const achievementSchema = z.object({
   dateLabel: z.string().trim().max(100).optional(),
   summary: z.string().trim().min(5, 'Summary is required').max(2000),
   verificationUrl: optionalSafeUrlSchema,
+  mediaAssetIds: z.array(z.string().trim().min(1).max(120)).max(20).default([]),
+  videoUrl: optionalSafeMp4UrlSchema,
+  featured: z.boolean().default(false),
   order: z.number().int().min(0).max(999),
   published: z.boolean(),
 });
@@ -308,8 +331,11 @@ export const communityActivitySchema = z.object({
   summary: z.string().trim().min(10, 'Description is required').max(3000),
   impactNotes: z.string().trim().max(6000).optional(),
   participantsOrReach: z.string().trim().max(200).optional(),
-  mediaAssetIds: z.array(z.string().trim().min(1).max(120)).max(50).default([]),
+  mediaAssetIds: z.array(z.string().trim().min(1).max(120)).max(20).default([]),
+  videoUrl: optionalSafeMp4UrlSchema,
   externalUrl: optionalSafeUrlSchema,
+  featured: z.boolean().default(false),
+  order: z.number().int().min(0).max(999).default(0),
   status: z.enum(['draft', 'published', 'archived']).default('draft'),
   published: z.boolean(),
 });

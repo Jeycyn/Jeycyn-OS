@@ -352,7 +352,6 @@ function JeycynEnvironment() {
     : [];
 
   const taskbarHeight = preferences.taskbarCompact ? 48 : 56;
-  const { cellWidth, cellHeight, gap } = getGridCellMetrics(preferences.iconSize);
 
   return (
     <MotionConfig reducedMotion={preferences.reducedMotion ? 'always' : 'user'}>
@@ -444,49 +443,53 @@ function JeycynEnvironment() {
                       : 'linear-gradient(180deg, rgba(246, 248, 251, 0.22) 0%, rgba(246, 248, 251, 0.06) 55%, rgba(246, 248, 251, 0.34) 100%)',
                 }}
               />
-              {preferences.showDesktopGridGuides && (
-                <div
-                  className="absolute inset-0 opacity-45"
-                  style={{
-                    backgroundPosition: `${DESKTOP_GRID_PADDING.x}px ${DESKTOP_GRID_PADDING.y}px`,
-                    backgroundImage:
-                      'linear-gradient(to right, rgba(37,99,235,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(37,99,235,0.08) 1px, transparent 1px)',
-                    backgroundSize: `${cellWidth + gap}px ${cellHeight + gap}px`,
-                  }}
-                />
-              )}
             </div>
 
-            {/* Desktop Icons & Folders Grid */}
-            <DesktopIconGrid
-              items={desktopItems}
-              visible={preferences.showDesktopIcons}
-              taskbarOffsetTop={preferences.taskbarPosition === 'top' ? taskbarHeight : 0}
-              selectedItemId={selectedItemId}
-              renamingItemId={renamingItemId}
-              iconSize={preferences.iconSize}
-              maxGridRows={maxGridRows}
-              singleClickToOpen={preferences.singleClickToOpen}
-              windows={windows}
-              onSelect={setSelectedItemId}
-              onOpenItem={handleOpenDesktopItem}
-              onMoveItem={moveDesktopItem}
-              onStartRename={setRenamingItemId}
-              onCommitRename={renameDesktopItem}
-              onCancelRename={() => setRenamingItemId(null)}
-              onOpenContextMenu={(menu) => {
-                setStartMenuOpen(false);
-                setNotificationCentreOpen(false);
-                setQuickSettingsOpen(false);
-                setContextMenu(menu);
-              }}
-            />
+            {/* Flow-Based Desktop Shell: Icons Column + Fluid Center Stage (Zero Overlap) */}
+            <div
+              style={
+                preferences.taskbarPosition === 'top'
+                  ? { paddingTop: taskbarHeight, paddingBottom: 8 }
+                  : { paddingTop: 8, paddingBottom: taskbarHeight }
+              }
+              className={`relative z-[3] h-full w-full pointer-events-none grid items-stretch pr-4 lg:pr-[314px] ${
+                preferences.showDesktopIcons
+                  ? 'grid-cols-[auto_minmax(0,1fr)] gap-x-[clamp(1rem,3vw,3rem)]'
+                  : 'grid-cols-[minmax(0,1fr)]'
+              }`}
+            >
+              {/* Desktop Icons & Folders Grid */}
+              <DesktopIconGrid
+                items={desktopItems}
+                visible={preferences.showDesktopIcons}
+                taskbarOffsetTop={preferences.taskbarPosition === 'top' ? taskbarHeight : 0}
+                selectedItemId={selectedItemId}
+                renamingItemId={renamingItemId}
+                iconSize={preferences.iconSize}
+                maxGridRows={maxGridRows}
+                singleClickToOpen={preferences.singleClickToOpen}
+                showGridGuides={preferences.showDesktopGridGuides}
+                windows={windows}
+                onSelect={setSelectedItemId}
+                onOpenItem={handleOpenDesktopItem}
+                onMoveItem={moveDesktopItem}
+                onStartRename={setRenamingItemId}
+                onCommitRename={renameDesktopItem}
+                onCancelRename={() => setRenamingItemId(null)}
+                onOpenContextMenu={(menu) => {
+                  setStartMenuOpen(false);
+                  setNotificationCentreOpen(false);
+                  setQuickSettingsOpen(false);
+                  setContextMenu(menu);
+                }}
+              />
 
-            {/* Living Desktop: Upper-Centre Profile & Projects-Only Curved Gallery */}
-            <LivingDesktopCenter
-              preferences={preferences}
-              onOpenApp={handleOpenApp}
-            />
+              {/* Living Desktop: Upper-Centre Profile & Projects-Only Curved Gallery */}
+              <LivingDesktopCenter
+                preferences={preferences}
+                onOpenApp={handleOpenApp}
+              />
+            </div>
 
             {/* Non-obstructing Configurable Desktop Widgets */}
             <DesktopWidgets

@@ -60,6 +60,11 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const videoContainerRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const minimizeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const restoreBtnRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const wasExpandedRef = useRef(false);
 
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -70,6 +75,7 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
   const [isMuted, setIsMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [posterFailed, setPosterFailed] = useState(false);
+  const [isMinimized, setIsMinimized] = useState(false);
 
   const releaseVideoElement = useCallback(() => {
     const video = videoRef.current;
@@ -96,10 +102,38 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
   // Stop & release inactive video whenever story changes or overlay unmounts
   useEffect(() => {
     resetPlaybackState();
+    setIsMinimized(false);
     return () => {
       releaseVideoElement();
     };
   }, [activeStoryId, resetPlaybackState, releaseVideoElement]);
+
+  // Capture trigger focus when opening and manage focus across expand/minimize transitions
+  useEffect(() => {
+    if (!activeStory) {
+      wasExpandedRef.current = false;
+      return;
+    }
+
+    if (isMinimized) {
+      wasExpandedRef.current = false;
+      const timer = window.setTimeout(() => {
+        restoreBtnRef.current?.focus();
+      }, 0);
+      return () => window.clearTimeout(timer);
+    }
+
+    if (!wasExpandedRef.current && document.activeElement instanceof HTMLElement) {
+      if (!dialogRef.current?.contains(document.activeElement)) {
+        previousFocusRef.current = document.activeElement;
+      }
+    }
+    wasExpandedRef.current = true;
+    const timer = window.setTimeout(() => {
+      minimizeBtnRef.current?.focus();
+    }, 30);
+    return () => window.clearTimeout(timer);
+  }, [activeStory, isMinimized]);
 
   // Track fullscreen exit events (e.g. Esc)
   useEffect(() => {
@@ -190,22 +224,36 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
     [stories, activeIndex, releaseVideoElement, resetPlaybackState, onSelectStory]
   );
 
+  const handleMinimize = useCallback(() => {
+    const video = videoRef.current;
+    if (video && !video.paused) {
+      video.pause();
+    }
+    setIsMinimized(true);
+  }, []);
+
+  const handleRestore = useCallback(() => {
+    setIsMinimized(false);
+  }, []);
+
   const handleStop = useCallback(() => {
     if (!activeStory) return;
+    setIsMinimized(false);
     releaseVideoElement();
     resetPlaybackState();
     onStopStory(activeStory);
   }, [activeStory, releaseVideoElement, resetPlaybackState, onStopStory]);
 
   const handleExit = useCallback(() => {
+    setIsMinimized(false);
     releaseVideoElement();
     resetPlaybackState();
     onExitStory();
   }, [releaseVideoElement, resetPlaybackState, onExitStory]);
 
-  // Keyboard navigation while Story Mode is active
+  // Keyboard navigation and focus trap while Story Mode is expanded
   useEffect(() => {
-    if (!activeStory) return;
+    if (!activeStory || isMinimized) return;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const isRangeOrInput =
@@ -216,6 +264,27 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
         e.preventDefault();
         e.stopPropagation();
         handleExit();
+      } else if (e.key === 'Tab' && dialogRef.current) {
+        const focusable = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        ).filter((el) => el.offsetParent !== null);
+
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+
+        if (e.shiftKey) {
+          if (!active || active === first || !dialogRef.current.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (!active || active === last || !dialogRef.current.contains(active)) {
+          e.preventDefault();
+          first.focus();
+        }
       } else if (!isRangeOrInput && e.key === 'ArrowLeft' && hasPrev) {
         e.preventDefault();
         handleNavigate(-1);
@@ -224,9 +293,9 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
         handleNavigate(1);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeStory, hasPrev, hasNext, handleExit, handleNavigate]);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [activeStory, isMinimized, hasPrev, hasNext, handleExit, handleNavigate]);
 
   if (typeof document === 'undefined') return null;
 
@@ -237,18 +306,24 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
     <AnimatePresence>
       {activeStory && (
         <motion.div
+          key="story-mode-backdrop"
           initial={reducedMotion ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={reducedMotion ? undefined : { opacity: 0 }}
           transition={{ duration: reducedMotion ? 0 : 0.22 }}
-          role="dialog"
-          aria-modal="true"
-          aria-label={`Story Mode: ${activeStory.title}`}
+          role={isMinimized ? undefined : 'dialog'}
+          aria-modal={isMinimized ? undefined : true}
+          aria-hidden={isMinimized ? true : undefined}
+          aria-label={isMinimized ? undefined : `Story Mode: ${activeStory.title}`}
           onClick={handleExit}
-          className="fixed inset-0 z-[65] bg-slate-200/35 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 lg:p-8"
+          className={`fixed inset-0 z-[65] bg-slate-200/35 backdrop-blur-md items-center justify-center p-3 sm:p-5 lg:p-8 ${
+            isMinimized ? 'hidden pointer-events-none' : 'flex'
+          }`}
         >
           {/* Deep Navy Frosted-Glass Theater Modal */}
           <motion.div
+            ref={dialogRef}
+            tabIndex={-1}
             initial={reducedMotion ? false : { opacity: 0, scale: 0.96, y: 14 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={reducedMotion ? undefined : { opacity: 0, scale: 0.98, y: 10 }}
@@ -257,7 +332,7 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
               ease: [0.16, 1, 0.3, 1],
             }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-[1180px] max-h-[92vh] rounded-3xl border border-sky-400/25 bg-[#0B1730]/92 backdrop-blur-2xl shadow-[0_32px_90px_-20px_rgba(2,6,23,0.65),0_0_50px_-22px_rgba(56,189,248,0.28)] text-white flex flex-col overflow-hidden"
+            className="relative w-full max-w-[1180px] max-h-[92vh] rounded-3xl border border-sky-400/25 bg-[#0B1730]/92 backdrop-blur-2xl shadow-[0_32px_90px_-20px_rgba(2,6,23,0.65),0_0_50px_-22px_rgba(56,189,248,0.28)] text-white flex flex-col overflow-hidden focus-visible:outline-none"
           >
             {/* Subtle luminous bottom rim glow */}
             <span
@@ -282,16 +357,17 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
                   onClick={handleToggleMute}
                   aria-label={isMuted ? 'Unmute story audio' : 'Mute story audio'}
                   title={isMuted ? 'Unmute' : 'Mute'}
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-white/75 hover:text-white hover:bg-white/10 transition-colors"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-white/75 hover:text-white hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
                 >
                   {isMuted || volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
                 </button>
                 <button
+                  ref={minimizeBtnRef}
                   type="button"
-                  onClick={handleExit}
+                  onClick={handleMinimize}
                   aria-label="Minimize Story Mode"
                   title="Minimize"
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-white/75 hover:text-white hover:bg-white/10 transition-colors"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-white/75 hover:text-white hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
                 >
                   <Minus size={16} />
                 </button>
@@ -300,7 +376,7 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
                   onClick={handleExit}
                   aria-label="Close Story Mode"
                   title="Close"
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-white/75 hover:text-white hover:bg-white/10 transition-colors"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-white/75 hover:text-white hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
                 >
                   <X size={17} />
                 </button>
@@ -402,7 +478,7 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
                           onClick={() => void handleTogglePlay()}
                           disabled={hasError}
                           aria-label={isPlaying ? 'Pause video' : 'Play video'}
-                          className="w-7 h-7 rounded-lg flex items-center justify-center text-white hover:text-sky-300 disabled:opacity-40 transition-colors shrink-0"
+                          className="w-7 h-7 rounded-lg flex items-center justify-center text-white hover:text-sky-300 disabled:opacity-40 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
                         >
                           {isPlaying ? (
                             <Pause size={16} fill="currentColor" />
@@ -416,28 +492,32 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
                         </span>
 
                         {/* Blue Seek Bar */}
-                        <div className="relative flex-1 h-4 flex items-center min-w-[60px]">
-                          <div className="w-full h-1 rounded-full bg-white/25 overflow-hidden">
+                        <div className="relative flex-1 h-4 flex items-center min-w-[60px] rounded-full focus-within:ring-2 focus-within:ring-sky-400 focus-within:ring-offset-2 focus-within:ring-offset-black/85">
+                          <div className="w-full h-1 rounded-full bg-white/25 overflow-hidden pointer-events-none">
                             <div
                               className="h-full rounded-full bg-gradient-to-r from-[#2563EB] to-sky-400"
                               style={{ width: `${progressPct}%` }}
                             />
                           </div>
-                          <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-[#3B82F6] ring-2 ring-white shadow-sm"
-                            style={{ left: `${progressPct}%` }}
-                          />
                           <input
                             type="range"
                             aria-label="Seek video position"
+                            aria-valuemin={0}
+                            aria-valuemax={duration > 0 ? Math.floor(duration) : 0}
+                            aria-valuenow={Math.floor(Math.min(currentTime, duration || 0))}
+                            aria-valuetext={`${formatTime(currentTime)} of ${formatTime(duration)}`}
                             min={0}
                             max={duration > 0 ? duration : 0}
                             step={0.1}
                             value={Math.min(currentTime, duration || 0)}
                             disabled={duration <= 0 || hasError}
                             onChange={(e) => handleSeek(Number(e.target.value))}
-                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-default"
+                            className="peer absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-default focus:outline-none"
+                          />
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-[#3B82F6] ring-2 ring-white shadow-sm transition-transform peer-focus-visible:scale-125 peer-focus-visible:ring-sky-300"
+                            style={{ left: `${progressPct}%` }}
                           />
                         </div>
 
@@ -447,7 +527,7 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
                             type="button"
                             onClick={handleToggleMute}
                             aria-label={isMuted ? 'Unmute video' : 'Mute video'}
-                            className="w-7 h-7 rounded-lg flex items-center justify-center text-white/90 hover:text-sky-300 transition-colors"
+                            className="w-7 h-7 rounded-lg flex items-center justify-center text-white/90 hover:text-sky-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
                           >
                             {isMuted || volume === 0 ? (
                               <VolumeX size={16} />
@@ -463,7 +543,7 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
                             step={0.05}
                             value={isMuted ? 0 : volume}
                             onChange={(e) => handleVolumeChange(Number(e.target.value))}
-                            className="hidden sm:block w-14 h-1 accent-[#3B82F6] cursor-pointer"
+                            className="hidden sm:block w-14 h-1 accent-[#3B82F6] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 rounded-full"
                           />
                         </div>
 
@@ -472,7 +552,7 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
                           type="button"
                           onClick={() => void handleToggleFullscreen()}
                           aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-                          className="w-7 h-7 rounded-lg flex items-center justify-center text-white/90 hover:text-sky-300 transition-colors shrink-0"
+                          className="w-7 h-7 rounded-lg flex items-center justify-center text-white/90 hover:text-sky-300 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
                         >
                           {isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
                         </button>
@@ -625,7 +705,7 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
                 type="button"
                 disabled={!hasPrev}
                 onClick={() => handleNavigate(-1)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/25 bg-white/[0.05] hover:bg-white/[0.14] text-sm font-semibold text-white disabled:opacity-35 disabled:hover:bg-white/[0.05] transition-colors"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/25 bg-white/[0.05] hover:bg-white/[0.14] text-sm font-semibold text-white disabled:opacity-35 disabled:hover:bg-white/[0.05] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
               >
                 <ArrowLeft size={14} />
                 <span>Previous</span>
@@ -653,7 +733,7 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
                           resetPlaybackState();
                           onSelectStory(story.id);
                         }}
-                        className={`w-3 h-3 rounded-full transition-all ${
+                        className={`w-3 h-3 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B1730] ${
                           isActive
                             ? 'bg-[#3B82F6] shadow-[0_0_12px_rgba(59,130,246,0.9)]'
                             : 'bg-white/25 hover:bg-white/50'
@@ -672,7 +752,7 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
                   type="button"
                   disabled={!hasNext}
                   onClick={() => handleNavigate(1)}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-sm font-semibold text-white shadow-[0_10px_24px_-8px_rgba(37,99,235,0.85)] disabled:opacity-40 disabled:hover:bg-[#2563EB] transition-colors"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-sm font-semibold text-white shadow-[0_10px_24px_-8px_rgba(37,99,235,0.85)] disabled:opacity-40 disabled:hover:bg-[#2563EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B1730]"
                 >
                   <span>Next</span>
                   <ArrowRight size={16} />
@@ -680,7 +760,7 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
                 <button
                   type="button"
                   onClick={handleStop}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-rose-400/55 bg-rose-500/15 hover:bg-rose-500/30 text-sm font-semibold text-rose-200 transition-colors"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-rose-400/55 bg-rose-500/15 hover:bg-rose-500/30 text-sm font-semibold text-rose-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B1730]"
                 >
                   <Square size={13} className="text-rose-300" fill="currentColor" aria-hidden="true" />
                   <span>Stop Story</span>
@@ -688,7 +768,7 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
                 <button
                   type="button"
                   onClick={handleExit}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/25 bg-white/[0.05] hover:bg-white/[0.14] text-sm font-semibold text-white transition-colors"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/25 bg-white/[0.05] hover:bg-white/[0.14] text-sm font-semibold text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
                 >
                   <X size={13} />
                   <span>Exit Story</span>
@@ -696,6 +776,55 @@ export const StoryModeOverlay: React.FC<StoryModeOverlayProps> = ({
               </div>
             </footer>
           </motion.div>
+        </motion.div>
+      )}
+      {activeStory && isMinimized && (
+        <motion.div
+          key="story-mode-minimized-pill"
+          role="region"
+          aria-label="Minimized Story Mode player"
+          initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reducedMotion ? undefined : { opacity: 0, y: 10 }}
+          transition={{ duration: reducedMotion ? 0 : 0.18, ease: [0.16, 1, 0.3, 1] }}
+          className="fixed bottom-16 left-4 z-[65] max-w-[calc(100vw-2rem)] flex items-center gap-2.5 pl-3 pr-2 py-2 rounded-full border border-sky-400/35 bg-[#0B1730]/94 backdrop-blur-xl text-white shadow-[0_18px_45px_-12px_rgba(2,6,23,0.55)]"
+        >
+          <span
+            aria-hidden="true"
+            className="w-6 h-6 rounded-full bg-gradient-to-br from-indigo-500 via-violet-500 to-sky-500 flex items-center justify-center shrink-0"
+          >
+            <Play size={11} fill="currentColor" className="ml-0.5" />
+          </span>
+          <div className="min-w-0 pr-1">
+            <div className="text-xs font-semibold truncate max-w-[180px] sm:max-w-[240px]">
+              {activeStory.title}
+            </div>
+            <div className="text-[10px] font-mono-tabular text-sky-300/90 leading-tight">
+              {activeStory.videoUrl && duration > 0
+                ? `Minimized · ${formatTime(currentTime)} / ${formatTime(duration)}`
+                : 'Minimized'}
+            </div>
+          </div>
+          <button
+            ref={restoreBtnRef}
+            type="button"
+            onClick={handleRestore}
+            aria-label={`Restore Story Mode: ${activeStory.title}`}
+            title="Restore Story Mode"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-[11px] font-semibold text-white transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300 focus-visible:ring-offset-1 focus-visible:ring-offset-[#0B1730]"
+          >
+            <Maximize2 size={11} aria-hidden="true" />
+            <span>Restore</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleExit}
+            aria-label="Close Story Mode"
+            title="Close Story Mode"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-white/75 hover:text-white hover:bg-white/12 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300"
+          >
+            <X size={14} />
+          </button>
         </motion.div>
       )}
     </AnimatePresence>,

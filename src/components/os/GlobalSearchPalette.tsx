@@ -53,7 +53,10 @@ export const GlobalSearchPalette: React.FC = () => {
     openWithIntent,
   } = useSystem();
 
+  const dialogRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+  const launchedRef = useRef(false);
   const [activeIndex, setActiveIndex] = useState(0);
 
   const response = useMemo(
@@ -69,12 +72,28 @@ export const GlobalSearchPalette: React.FC = () => {
   }, [searchQuery, response.totalCount]);
 
   useEffect(() => {
-    if (!searchOpen) return;
+    if (!searchOpen) {
+      if (!launchedRef.current && prevFocusRef.current && document.contains(prevFocusRef.current)) {
+        prevFocusRef.current.focus();
+      }
+      launchedRef.current = false;
+      return;
+    }
+
+    prevFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    launchedRef.current = false;
     const timer = window.setTimeout(() => {
       inputRef.current?.focus();
     }, 30);
     return () => window.clearTimeout(timer);
   }, [searchOpen]);
+
+  useEffect(() => {
+    if (!searchOpen || !searchQuery.trim() || response.flatResults.length === 0) return;
+    const el = document.getElementById(`search-result-${activeIndex}`);
+    el?.scrollIntoView({ block: 'nearest' });
+  }, [activeIndex, searchOpen, searchQuery, response.flatResults.length]);
 
   if (!searchOpen) return null;
 
@@ -82,6 +101,7 @@ export const GlobalSearchPalette: React.FC = () => {
     response.flatResults[activeIndex] ?? response.flatResults[0];
 
   const handleLaunchResult = (item: GlobalSearchResult) => {
+    launchedRef.current = true;
     if (searchQuery.trim().length >= 2) {
       recordSearchHistory(searchQuery);
     }
@@ -91,7 +111,33 @@ export const GlobalSearchPalette: React.FC = () => {
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'Escape') {
       e.preventDefault();
+      e.stopPropagation();
+      e.nativeEvent.stopPropagation();
       closeSearch();
+      return;
+    }
+
+    if (e.key === 'Tab' && dialogRef.current) {
+      const focusable = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((el) => el.offsetParent !== null);
+
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+
+      if (e.shiftKey) {
+        if (!active || active === first || !dialogRef.current.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (!active || active === last || !dialogRef.current.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      }
       return;
     }
 
@@ -105,7 +151,7 @@ export const GlobalSearchPalette: React.FC = () => {
       setActiveIndex(
         (prev) => (prev - 1 + response.flatResults.length) % response.flatResults.length
       );
-    } else if (e.key === 'Enter' && activeResult) {
+    } else if (e.key === 'Enter' && activeResult && document.activeElement === inputRef.current) {
       e.preventDefault();
       handleLaunchResult(activeResult);
     }
@@ -130,6 +176,7 @@ export const GlobalSearchPalette: React.FC = () => {
       className="fixed inset-0 z-[70] bg-slate-900/20 backdrop-blur-[2px] flex items-start justify-center pt-[8vh] sm:pt-[11vh] px-3 sm:px-4"
     >
       <motion.div
+        ref={dialogRef}
         initial={{ opacity: 0, y: -10, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: -8, scale: 0.985 }}
@@ -138,11 +185,17 @@ export const GlobalSearchPalette: React.FC = () => {
         className={`w-full max-w-3xl rounded-2xl border border-slate-200/90 shadow-[0_32px_90px_-20px_rgba(15,23,42,0.32)] overflow-hidden flex flex-col max-h-[78vh] ${surfaceClass}`}
       >
         {/* Search Input Header */}
-        <div className="flex items-center gap-3 px-4 sm:px-5 py-3.5 border-b border-slate-200/80 bg-white/75">
+        <div className="flex items-center gap-3 px-4 sm:px-5 py-3.5 border-b border-slate-200/80 bg-white/75 focus-within:ring-2 focus-within:ring-inset focus-within:ring-[#2563EB]/30">
           <Search size={17} className="text-[#2563EB] shrink-0" />
           <input
             ref={inputRef}
             type="text"
+            role="combobox"
+            aria-expanded={Boolean(searchQuery.trim() && response.totalCount > 0)}
+            aria-controls="global-search-results-listbox"
+            aria-activedescendant={
+              searchQuery.trim() && activeResult ? `search-result-${activeIndex}` : undefined
+            }
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search apps, projects, technical documentation, skills, and community…"
@@ -154,7 +207,7 @@ export const GlobalSearchPalette: React.FC = () => {
               type="button"
               onClick={() => setSearchQuery('')}
               aria-label="Clear search query"
-              className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+              className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
             >
               <X size={14} />
             </button>
@@ -167,12 +220,12 @@ export const GlobalSearchPalette: React.FC = () => {
         {/* Status Bar if CMS loading or error */}
         {cmsStatus === 'loading' && (
           <div className="px-5 py-2 bg-slate-50 border-b border-slate-200/70 text-[11px] text-slate-600">
-            Synchronizing published CMS catalog…
+            Updating search results…
           </div>
         )}
         {cmsStatus === 'error' && (
           <div className="px-5 py-2 bg-rose-50/80 border-b border-rose-200/80 flex items-center justify-between gap-2 text-[11px] text-rose-700">
-            <span>{cmsError ?? 'Live CMS search index unavailable; showing verified baseline.'}</span>
+            <span>{cmsError ?? 'Live search is temporarily unavailable; showing saved content.'}</span>
             <button
               type="button"
               onClick={retryCms}
@@ -232,8 +285,11 @@ export const GlobalSearchPalette: React.FC = () => {
                         <button
                           key={app.appId}
                           type="button"
-                          onClick={() => openWithIntent({ appId: app.appId })}
-                          className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200/80 bg-white/80 hover:border-[#2563EB]/40 hover:bg-[#F8FAFF] transition-colors text-left"
+                          onClick={() => {
+                            launchedRef.current = true;
+                            openWithIntent({ appId: app.appId });
+                          }}
+                          className="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200/80 bg-white/80 hover:border-[#2563EB]/40 hover:bg-[#F8FAFF] transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
                         >
                           <AppIconGlyph appId={app.appId} size="sm" />
                           <div className="min-w-0">
@@ -253,15 +309,16 @@ export const GlobalSearchPalette: React.FC = () => {
               <div className="py-12 px-4 text-center space-y-2">
                 <FolderKanban size={24} className="mx-auto text-slate-400" />
                 <div className="text-sm font-semibold text-[#0F172A]">
-                  No published OS records match &ldquo;{searchQuery.trim()}&rdquo;
+                  No matching results for &ldquo;{searchQuery.trim()}&rdquo;
                 </div>
                 <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
-                  Global Search indexes installed OS applications and published public CMS collections
-                  (projects, monographs, specialties, experience, achievements, and community logs).
+                  Search covers apps and published public content (projects, case studies,
+                  specialties, experience, achievements and community).
                 </p>
               </div>
             ) : (
-              response.groups.map((group) => (
+              <div id="global-search-results-listbox" role="listbox" aria-label="Search results" className="space-y-4">
+              {response.groups.map((group) => (
                 <section key={group.category} className="space-y-1.5">
                   <div className="flex items-center justify-between px-2">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -278,10 +335,13 @@ export const GlobalSearchPalette: React.FC = () => {
                       return (
                         <button
                           key={item.id}
+                          id={`search-result-${idx}`}
+                          role="option"
+                          aria-selected={isActive}
                           type="button"
                           onMouseEnter={() => setActiveIndex(idx)}
                           onClick={() => handleLaunchResult(item)}
-                          className={`w-full flex items-start gap-3 px-3 py-2.5 rounded-xl text-left transition-colors ${
+                          className={`w-full flex items-start gap-3 px-3 py-2.5 rounded-xl text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 ${
                             isActive
                               ? 'bg-[#2563EB]/10 border border-[#2563EB]/30'
                               : 'border border-transparent hover:bg-slate-100/80'
@@ -315,7 +375,8 @@ export const GlobalSearchPalette: React.FC = () => {
                     })}
                   </div>
                 </section>
-              ))
+              ))}
+              </div>
             )}
           </div>
 

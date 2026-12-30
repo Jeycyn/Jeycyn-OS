@@ -440,9 +440,8 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
             <div className="p-4 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 flex items-start gap-2.5 text-xs text-slate-600">
               <FileText size={15} className="text-[#2563EB] shrink-0 mt-0.5" />
               <span>
-                Extended monograph sections (problem, architecture, implementation, challenges,
-                and outcomes) will render here automatically once attached to{' '}
-                <span className="font-mono-tabular">project_documentation</span>.
+                Additional case study sections (problem, architecture, implementation, challenges
+                and outcomes) will appear here once added.
               </span>
             </div>
           )}

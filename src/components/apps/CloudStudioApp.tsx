@@ -79,7 +79,7 @@ export const CloudStudioApp: React.FC = () => {
     return (
       <div className="p-6 sm:p-8 h-full overflow-y-auto os-scroll bg-white/75">
         <ContentErrorState
-          message={error ?? 'Cloud Studio records could not be retrieved.'}
+          message={error ?? 'Cloud Studio projects could not be loaded right now.'}
           onRetry={retry}
         />
       </div>
@@ -132,7 +132,7 @@ export const CloudStudioApp: React.FC = () => {
         </div>
 
         <span className="font-mono-tabular text-xs text-slate-500 hidden sm:inline">
-          cloud_studio · {cloudProjects.length} workloads
+          {cloudProjects.length} {cloudProjects.length === 1 ? 'cloud project' : 'cloud projects'}
         </span>
       </div>
 
@@ -172,15 +172,8 @@ export const CloudStudioApp: React.FC = () => {
 
               {filteredProjects.length === 0 ? (
                 <ContentEmptyState
-                  title="Cloud Studio — Awaiting Cloud & AWS Records"
-                  description="Published AWS workloads, distributed infrastructure case studies, and deployment documentation bound to Cloud Studio will appear here once authored in the private CMS."
-                  collectionKey="projects"
-                  schemaFields={[
-                    'title',
-                    'category (AWS Workloads | IaC | Serverless)',
-                    'technologies',
-                    'project_documentation.architecture',
-                  ]}
+                  title="No cloud projects published yet"
+                  description="Published AWS workloads, distributed infrastructure case studies and deployment documentation will appear here once shared."
                   actionLabel={categoryFilter !== 'All' ? 'Show All Categories' : undefined}
                   onAction={
                     categoryFilter !== 'All' ? () => setCategoryFilter('All') : undefined
@@ -213,17 +206,14 @@ export const CloudStudioApp: React.FC = () => {
                   System Topology &amp; Architecture Notes
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Aggregated from Cloud Studio{' '}
-                  <span className="font-mono-tabular">project_documentation.architecture</span>
+                  Drawn from published Cloud Studio case studies
                 </p>
               </div>
 
               {architectureEntries.length === 0 ? (
                 <ContentEmptyState
-                  title="Architecture Blueprints — Awaiting Documentation"
-                  description="System topology narratives, service boundaries, and resilience patterns will populate here from published Cloud Studio project documentation."
-                  collectionKey="project_documentation"
-                  schemaFields={['architecture', 'architectureNotes', 'galleryAssetIds']}
+                  title="No architecture blueprints published yet"
+                  description="System topology narratives, service boundaries and resilience patterns will appear here from published Cloud Studio case studies."
                 />
               ) : (
                 <div className="space-y-4">
@@ -241,7 +231,7 @@ export const CloudStudioApp: React.FC = () => {
                           onClick={() => setSelectedProjectId(project.id)}
                           className="text-xs font-semibold text-[#2563EB] hover:underline shrink-0"
                         >
-                          Full Monograph
+                          Full Case Study
                         </button>
                       </div>
                       <p className="text-sm text-slate-600 leading-relaxed whitespace-pre-line">
@@ -270,10 +260,8 @@ export const CloudStudioApp: React.FC = () => {
 
               {iacEntries.length === 0 ? (
                 <ContentEmptyState
-                  title="Infrastructure-as-Code & Serverless — Awaiting Records"
-                  description="Terraform/CDK templates, serverless event architectures, and cloud automation documentation will appear here once published under Cloud Studio."
-                  collectionKey="projects"
-                  schemaFields={['category', 'technologies', 'codeHighlights']}
+                  title="No Infrastructure as Code or serverless projects yet"
+                  description="Terraform/CDK templates, serverless event architectures and cloud automation case studies will appear here once published."
                 />
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

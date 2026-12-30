@@ -1,16 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowUpRight,
-  Download,
   Award,
   BookOpen,
+  Bot,
   Briefcase,
+  Cloud,
+  Code2,
   Compass,
+  Cpu,
+  Download,
   ExternalLink,
   FolderKanban,
   Image as ImageIcon,
   Mail,
   MapPin,
+  ShieldCheck,
   User,
 } from 'lucide-react';
 import { useContent } from '../../cms/ContentContext';
@@ -58,6 +63,52 @@ const PROFILE_SECTIONS: Array<{
   { id: 'links-media', label: 'Links & Media', icon: ImageIcon },
 ];
 
+function splitDisplayName(name: string): { first: string; rest: string } {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) {
+    return { first: parts[0] ?? '', rest: '' };
+  }
+  const rest = parts.pop() ?? '';
+  return { first: parts.join(' '), rest };
+}
+
+function formatLocationLabel(raw?: string): string {
+  if (!raw) return '';
+  return raw
+    .trim()
+    .replace(/,\s*/g, ', ')
+    .replace(/\s{2,}/g, ' ');
+}
+
+function deriveDomainSummary(titles: string[]): string {
+  const shortLabels = titles
+    .map((title) =>
+      title
+        .trim()
+        .replace(/\s+(Lab|Studio|Centre|Center)$/i, '')
+        .trim()
+    )
+    .filter(Boolean);
+  return shortLabels.join(' · ');
+}
+
+function getSpecialtyIcon(appId: OSAppId): React.FC<{ size?: number; className?: string }> {
+  switch (appId) {
+    case 'software-lab':
+      return Code2;
+    case 'cloud-studio':
+      return Cloud;
+    case 'ai-lab':
+      return Cpu;
+    case 'robotics-lab':
+      return Bot;
+    case 'security-centre':
+      return ShieldCheck;
+    default:
+      return Compass;
+  }
+}
+
 export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
   const { repository, status, error, retry } = useContent();
   const { getIntentForApp, clearIntentForApp, openWithIntent } = useSystem();
@@ -84,7 +135,7 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
     return (
       <div className="p-6 sm:p-8 h-full overflow-y-auto os-scroll bg-white/75">
         <ContentErrorState
-          message={error ?? 'Profile records could not be retrieved.'}
+          message={error ?? 'Profile details could not be loaded right now.'}
           onRetry={retry}
         />
       </div>
@@ -161,177 +212,260 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
       </nav>
 
       {/* Active section */}
-      <div className="flex-1 min-w-0 overflow-y-auto os-scroll p-6 sm:p-8 select-text">
-        {activeSection === 'overview' && (
-          <div className="max-w-2xl space-y-7">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-6">
-              <AvatarImage
-                src={sanitizeMediaSrc(avatarAsset?.url)}
-                alt={avatarAsset?.alt}
-                name={displayName}
-                className="w-24 h-24 rounded-2xl border border-slate-200 shadow-sm text-3xl"
-              />
-              <div className="min-w-0">
-                {profile.philosophy && (
-                  <p className="text-[11px] font-medium tracking-[0.18em] text-[#2563EB] mb-1.5">
-                    {profile.philosophy}
-                  </p>
-                )}
-                <h2 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#0F172A]">
-                  {profile.fullName}
-                </h2>
-                <p className="mt-1 text-sm text-slate-600">{profile.headline}</p>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-                  {profile.alias && profile.alias !== profile.fullName && (
-                    <span>
-                      Known as <span className="font-medium text-[#0F172A]">{profile.alias}</span>
-                    </span>
-                  )}
-                  {profile.locationLabel && (
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin size={12} aria-hidden="true" />
-                      {profile.locationLabel}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
+      <div className="flex-1 min-w-0 overflow-y-auto os-scroll p-6 sm:p-8 select-text @container">
+        {activeSection === 'overview' && (() => {
+          const nameParts = splitDisplayName(profile.fullName);
+          const formattedLocation = formatLocationLabel(profile.locationLabel);
+          const showAliasChip = Boolean(
+            profile.alias?.trim() && profile.alias.trim() !== profile.fullName.trim()
+          );
+          const domainSummary = deriveDomainSummary(specialties.map((s) => s.title));
+          const safePrimaryMailto = sanitizeMailtoHref(contactInfo.primaryEmail);
 
-            <div className="h-px bg-slate-200/80" />
+          return (
+            <div className="max-w-5xl mx-auto w-full @2xl:px-1 @3xl:px-3 @3xl:py-2">
+              {/* Split-screen editorial hero */}
+              <div className="grid grid-cols-1 @2xl:grid-cols-12 gap-7 @2xl:gap-8 @3xl:gap-10 items-center">
+                {/* Left Column: Editorial Copy & Actions */}
+                <div className="order-2 @2xl:order-1 @2xl:col-span-7 min-w-0 space-y-5">
+                  <div className="space-y-3">
+                    {profile.philosophy?.trim() && (
+                      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#2563EB]">
+                        {profile.philosophy}
+                      </p>
+                    )}
 
-            <div className="space-y-3">
-              <h3 className="text-sm font-semibold text-[#0F172A]">About me</h3>
-              <p className="text-[15px] leading-relaxed text-slate-600 max-w-[65ch] whitespace-pre-line">
-                {profile.summary}
-              </p>
-              {sectionHasContent.biography && (
-                <button
-                  type="button"
-                  onClick={() => setSection('biography')}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:underline"
-                >
-                  <span>Read my full story</span>
-                  <ArrowUpRight size={13} aria-hidden="true" />
-                </button>
-              )}
-            </div>
+                    <h2 className="font-display text-3xl @md:text-4xl @3xl:text-5xl font-bold tracking-tight leading-[1.06] text-[#0F172A]">
+                      <span>{nameParts.first}</span>
+                      {nameParts.rest && (
+                        <>
+                          {' '}
+                          <span className="text-[#2563EB]">{nameParts.rest}</span>
+                        </>
+                      )}
+                    </h2>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => onOpenApp('contact')}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#2563EB] text-white text-sm font-semibold shadow-sm hover:bg-[#1D4ED8] transition-colors"
-              >
-                <Mail size={15} aria-hidden="true" />
-                <span>Get in touch</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenApp('projects')}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-[#0F172A] hover:border-[#2563EB]/40 hover:bg-[#F8FAFF] transition-colors"
-              >
-                <span>View my work</span>
-                <ArrowUpRight size={15} aria-hidden="true" />
-              </button>
-              {cvLink && (
-                <a
-                  href={cvLink.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-[#0F172A] hover:border-[#2563EB]/40 hover:bg-[#F8FAFF] transition-colors"
-                >
-                  <Download size={15} aria-hidden="true" />
-                  <span>Download CV</span>
-                </a>
-              )}
-              {(() => {
-                const safePrimaryMailto = sanitizeMailtoHref(contactInfo.primaryEmail);
-                if (!safePrimaryMailto) return null;
-                return (
-                  <a
-                    href={safePrimaryMailto}
-                    className="text-xs text-slate-500 hover:text-[#2563EB] hover:underline"
-                  >
-                    {contactInfo.primaryEmail}
-                  </a>
-                );
-              })()}
-            </div>
+                    {profile.headline?.trim() && (
+                      <p className="text-base @3xl:text-lg font-medium text-slate-600 leading-snug">
+                        {profile.headline}
+                      </p>
+                    )}
 
-            {specialties.length > 0 && (
-              <div className="space-y-2.5">
-                <h3 className="text-sm font-semibold text-[#0F172A]">What I do</h3>
-                <div className="flex flex-wrap gap-2">
-                  {specialties.map((spec) =>
-                    openableAppIds.has(spec.appId) ? (
-                      <button
-                        key={spec.id}
-                        type="button"
-                        title={spec.summary}
-                        onClick={() => onOpenApp(spec.appId)}
-                        className="px-3 py-1.5 rounded-full border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:border-[#2563EB]/40 hover:text-[#2563EB] transition-colors"
-                      >
-                        {spec.title}
-                      </button>
-                    ) : (
-                      <span
-                        key={spec.id}
-                        title={spec.summary}
-                        className="px-3 py-1.5 rounded-full border border-slate-200 bg-white/70 text-xs font-medium text-slate-600"
-                      >
-                        {spec.title}
-                      </span>
-                    )
-                  )}
-                </div>
-              </div>
-            )}
-
-            {featuredProjects.length > 0 && (
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-[#0F172A]">Featured Work</h3>
-                  <button
-                    type="button"
-                    onClick={() => onOpenApp('projects')}
-                    className="text-xs font-medium text-[#2563EB] hover:underline"
-                  >
-                    View all builds
-                  </button>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {featuredProjects.map((project) => (
-                    <button
-                      key={project.id}
-                      type="button"
-                      onClick={() =>
-                        openWithIntent({ appId: 'projects', projectId: project.id })
-                      }
-                      className="flex items-start justify-between gap-3 p-4 rounded-xl border border-slate-200/90 bg-white hover:border-[#2563EB]/40 hover:bg-[#F8FAFF] transition-colors text-left group"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#2563EB]">
-                          <FolderKanban size={12} />
-                          <span>{project.category ?? 'Featured'}</span>
-                        </div>
-                        <div className="text-sm font-semibold text-[#0F172A] mt-1 truncate">
-                          {project.title}
-                        </div>
-                        <div className="text-xs text-slate-500 mt-0.5 line-clamp-2">
-                          {project.summary}
-                        </div>
+                    {formattedLocation && (
+                      <div className="pt-0.5">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-white border border-slate-200/80 px-3 py-1 text-xs font-medium text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                          <MapPin
+                            size={12}
+                            className="text-[#2563EB] shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>{formattedLocation}</span>
+                        </span>
                       </div>
-                      <ArrowUpRight
-                        size={15}
-                        className="text-slate-400 group-hover:text-[#2563EB] shrink-0 mt-0.5"
-                      />
+                    )}
+                  </div>
+
+                  {profile.summary?.trim() && (
+                    <div className="space-y-2.5">
+                      <p className="text-[15px] leading-relaxed text-slate-600 max-w-[52ch] whitespace-pre-line">
+                        {profile.summary}
+                      </p>
+                      {sectionHasContent.biography && (
+                        <button
+                          type="button"
+                          onClick={() => setSection('biography')}
+                          className="inline-flex items-center gap-1 text-sm font-medium text-[#2563EB] hover:text-[#1D4ED8] hover:underline underline-offset-4 transition-colors"
+                        >
+                          <span>Read my full story</span>
+                          <ArrowUpRight size={14} aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {!profile.summary?.trim() && sectionHasContent.biography && (
+                    <button
+                      type="button"
+                      onClick={() => setSection('biography')}
+                      className="inline-flex items-center gap-1 text-sm font-medium text-[#2563EB] hover:text-[#1D4ED8] hover:underline underline-offset-4 transition-colors"
+                    >
+                      <span>Read my full story</span>
+                      <ArrowUpRight size={14} aria-hidden="true" />
                     </button>
-                  ))}
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => onOpenApp('contact')}
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] px-5 py-2.5 text-sm font-medium text-white shadow-sm transition-colors"
+                    >
+                      <Mail size={15} aria-hidden="true" />
+                      <span>Get in touch</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onOpenApp('projects')}
+                      className="inline-flex items-center gap-2 rounded-xl bg-white border border-slate-200 hover:border-slate-300 px-5 py-2.5 text-sm font-medium text-slate-900 transition-colors"
+                    >
+                      <span>View my work</span>
+                      <ArrowUpRight size={15} aria-hidden="true" />
+                    </button>
+
+                    {cvLink && (
+                      <a
+                        href={cvLink.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 rounded-xl bg-white border border-slate-200 hover:border-slate-300 px-5 py-2.5 text-sm font-medium text-slate-900 transition-colors"
+                      >
+                        <Download size={15} aria-hidden="true" />
+                        <span>Download CV</span>
+                      </a>
+                    )}
+
+                    {safePrimaryMailto && (
+                      <a
+                        href={safePrimaryMailto}
+                        className="text-sm text-slate-500 hover:text-[#2563EB] hover:underline underline-offset-4 transition-colors"
+                      >
+                        {contactInfo.primaryEmail}
+                      </a>
+                    )}
+                  </div>
+                </div>
+
+                {/* Right Column: Tall Framed Portrait Card */}
+                <div className="order-1 @2xl:order-2 @2xl:col-span-5 flex justify-center @2xl:justify-end">
+                  <div className="relative rounded-3xl overflow-hidden border-2 border-white shadow-[0_24px_60px_-20px_rgba(15,23,42,0.22)] bg-slate-100 aspect-[4/5] max-h-[300px] @2xl:max-h-[430px] w-full max-w-[260px] @2xl:max-w-[360px]">
+                    <AvatarImage
+                      src={sanitizeMediaSrc(avatarAsset?.url)}
+                      alt={avatarAsset?.alt}
+                      name={displayName}
+                      className="w-full h-full text-5xl @2xl:text-6xl [&_img]:object-top"
+                    />
+
+                    {(showAliasChip || domainSummary) && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-slate-900/20 via-slate-900/5 to-transparent"
+                      />
+                    )}
+
+                    {(showAliasChip || domainSummary) && (
+                      <div className="pointer-events-none absolute inset-x-3.5 bottom-3.5 flex flex-col items-start gap-1.5">
+                        {showAliasChip && (
+                          <div className="inline-flex items-center gap-1.5 bg-white/85 backdrop-blur-md border border-white/80 text-slate-800 text-xs font-medium rounded-lg px-3 py-1.5 shadow-sm max-w-full">
+                            <span className="text-slate-500 font-normal shrink-0">Known as</span>
+                            <span className="font-semibold text-[#0F172A] truncate">
+                              {profile.alias}
+                            </span>
+                          </div>
+                        )}
+                        {domainSummary && (
+                          <div className="inline-flex items-center gap-2 bg-white/85 backdrop-blur-md border border-white/80 text-slate-800 text-[11px] font-medium rounded-lg px-3 py-1.5 shadow-sm max-w-full">
+                            <span
+                              aria-hidden="true"
+                              className="w-1.5 h-1.5 rounded-full bg-[#2563EB] shrink-0"
+                            />
+                            <span className="truncate">{domainSummary}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
-            )}
-          </div>
-        )}
+
+              {/* Bottom Row: What I do */}
+              {specialties.length > 0 && (
+                <div className="border-t border-slate-200/80 pt-5 mt-8">
+                  <h3 className="text-sm font-semibold text-slate-900 mb-3">What I do</h3>
+                  <div className="flex flex-wrap gap-2.5">
+                    {specialties.map((spec) => {
+                      const SpecIcon = getSpecialtyIcon(spec.appId);
+                      return openableAppIds.has(spec.appId) ? (
+                        <button
+                          key={spec.id}
+                          type="button"
+                          title={spec.summary}
+                          onClick={() => onOpenApp(spec.appId)}
+                          className="group inline-flex items-center gap-2 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-[#2563EB]/45 hover:bg-[#F8FAFF] hover:text-[#2563EB] transition-colors"
+                        >
+                          <SpecIcon
+                            size={14}
+                            className="text-slate-500 group-hover:text-[#2563EB] shrink-0 transition-colors"
+                            aria-hidden="true"
+                          />
+                          <span>{spec.title}</span>
+                        </button>
+                      ) : (
+                        <span
+                          key={spec.id}
+                          title={spec.summary}
+                          className="inline-flex items-center gap-2 rounded-xl border border-slate-200/75 bg-white/70 px-3.5 py-2 text-xs font-medium text-slate-600"
+                        >
+                          <SpecIcon
+                            size={14}
+                            className="text-slate-400 shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span>{spec.title}</span>
+                        </span>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Featured Work (preserved when published featured projects exist) */}
+              {featuredProjects.length > 0 && (
+                <div className="border-t border-slate-200/80 pt-6 mt-8 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-[#0F172A]">Featured Work</h3>
+                    <button
+                      type="button"
+                      onClick={() => onOpenApp('projects')}
+                      className="text-xs font-medium text-[#2563EB] hover:underline"
+                    >
+                      View all builds
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {featuredProjects.map((project) => (
+                      <button
+                        key={project.id}
+                        type="button"
+                        onClick={() =>
+                          openWithIntent({ appId: 'projects', projectId: project.id })
+                        }
+                        className="flex items-start justify-between gap-3 p-4 rounded-xl border border-slate-200/90 bg-white hover:border-[#2563EB]/40 hover:bg-[#F8FAFF] transition-colors text-left group"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#2563EB]">
+                            <FolderKanban size={12} />
+                            <span>{project.category ?? 'Featured'}</span>
+                          </div>
+                          <div className="text-sm font-semibold text-[#0F172A] mt-1 truncate">
+                            {project.title}
+                          </div>
+                          <div className="text-xs text-slate-500 mt-0.5 line-clamp-2">
+                            {project.summary}
+                          </div>
+                        </div>
+                        <ArrowUpRight
+                          size={15}
+                          className="text-slate-400 group-hover:text-[#2563EB] shrink-0 mt-0.5"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {activeSection === 'biography' && (
           <div className="max-w-2xl space-y-6">
@@ -359,10 +493,8 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
               </div>
             ) : (
               <ContentEmptyState
-                title="Extended Biography — Awaiting CMS Narrative"
-                description="Core identity and philosophy are verified above. Extended biographical chapters will appear here once authored in the private profile collection without requiring source updates."
-                collectionKey="profile"
-                schemaFields={['biography', 'locationLabel', 'summary']}
+                title="Full biography coming soon"
+                description="A summary and guiding principle are shown above. Extended background details will appear here once ready to share."
               />
             )}
           </div>
@@ -424,10 +556,8 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
 
             {experience.length === 0 ? (
               <ContentEmptyState
-                title="Experience Collection — Awaiting CMS Records"
-                description="No career or role entries are populated yet. Verified roles, organizations, timelines, and engineering highlights will appear here automatically once published."
-                collectionKey="experience"
-                schemaFields={['role', 'organization', 'periodLabel', 'summary', 'highlights']}
+                title="No experience entries yet"
+                description="Past roles, organisations, timelines and engineering highlights will appear here once added."
               />
             ) : (
               <div className="space-y-3.5">
@@ -471,16 +601,8 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
 
             {achievements.length === 0 ? (
               <ContentEmptyState
-                title="Achievements Collection — Awaiting CMS Records"
-                description="No achievements or certifications are stored yet. Only verified records published through the private CMS will appear here."
-                collectionKey="achievements"
-                schemaFields={[
-                  'title',
-                  'issuerOrContext',
-                  'dateLabel',
-                  'summary',
-                  'verificationUrl',
-                ]}
+                title="No achievements added yet"
+                description="Awards, certifications and milestones will appear here once added."
               />
             ) : (
               <div className="space-y-3">
@@ -593,8 +715,7 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
 
               {professionalLinks.length === 0 && (
                 <p className="text-xs text-slate-500">
-                  Additional social and repository URLs will appear above once populated in{' '}
-                  <span className="font-mono-tabular">profile.professionalLinks</span>.
+                  More social and project links will appear here as they are added.
                 </p>
               )}
             </div>
@@ -602,11 +723,8 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
             <div className="space-y-3">
               <div>
                 <h3 className="font-display text-base font-semibold text-[#0F172A]">
-                  Verified Media Assets
+                  Media Gallery
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Bound to <span className="font-mono-tabular">media_assets</span>
-                </p>
               </div>
               <MediaGallery assets={mediaAssets} columns={2} />
             </div>

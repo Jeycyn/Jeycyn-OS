@@ -89,8 +89,8 @@ export interface OSWindowState {
 
 export interface WidgetVisibilityPreferences {
   clockDate: boolean;
-  welcomeProfile: boolean;
-  featuredProject: boolean;
+  eventsAchievements: boolean;
+  /** Controls the Contact & Social Links widget (kept under existing key for backwards compatibility). */
   quickLauncher: boolean;
 }
 

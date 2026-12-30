@@ -54,7 +54,7 @@ export const ExperimentsApp: React.FC = () => {
     return (
       <div className="p-6 sm:p-8 h-full overflow-y-auto os-scroll bg-white/75">
         <ContentErrorState
-          message={error ?? 'Experiments records could not be retrieved.'}
+          message={error ?? 'Experiments could not be loaded right now.'}
           onRetry={retry}
         />
       </div>
@@ -130,15 +130,8 @@ export const ExperimentsApp: React.FC = () => {
 
           {filteredExperiments.length === 0 ? (
             <ContentEmptyState
-              title="Experiments Notebook — Awaiting Prototype Logs"
-              description="Rapid prototypes, architectural explorations, status flags (active, prototype, paused, completed), and technical notes will appear here once published in the CMS."
-              collectionKey="projects"
-              schemaFields={[
-                'kind: experiment',
-                'experimentStatus',
-                'technicalNotes',
-                'technologies',
-              ]}
+              title="No experiments published yet"
+              description="Prototypes, exploratory studies and technical notes will appear here once shared."
               actionLabel={
                 statusFilter !== 'all' || query
                   ? 'Show All Studies'

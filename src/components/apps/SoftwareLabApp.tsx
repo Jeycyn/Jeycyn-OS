@@ -82,7 +82,7 @@ export const SoftwareLabApp: React.FC<SoftwareLabAppProps> = ({ onOpenApp }) => 
     return (
       <div className="p-6 sm:p-8 h-full overflow-y-auto os-scroll bg-white/75">
         <ContentErrorState
-          message={error ?? 'Software Lab records could not be retrieved.'}
+          message={error ?? 'Software Lab projects could not be loaded right now.'}
           onRetry={retry}
         />
       </div>
@@ -219,22 +219,14 @@ export const SoftwareLabApp: React.FC<SoftwareLabAppProps> = ({ onOpenApp }) => 
                   <ContentEmptyState
                     title={
                       allSoftwareProjects.length === 0
-                        ? 'Software Lab — Awaiting Published Projects'
+                        ? 'No software projects published yet'
                         : 'No builds match current category or query'
                     }
                     description={
                       allSoftwareProjects.length === 0
-                        ? 'Software architecture projects, repository links, and full engineering monographs bound to appId "software-lab" will render here once published in the CMS.'
-                        : 'Clear the active search filter or choose another technology category to inspect available records.'
+                        ? 'Software engineering projects, repository links and full case studies will appear here once published.'
+                        : 'Clear the active search filter or choose another technology category to view available projects.'
                     }
-                    collectionKey="projects"
-                    schemaFields={[
-                      'title',
-                      'category',
-                      'technologies',
-                      'repositoryUrl',
-                      'project_documentation',
-                    ]}
                     actionLabel={allSoftwareProjects.length > 0 ? 'Reset Filters' : undefined}
                     onAction={
                       allSoftwareProjects.length > 0
@@ -278,10 +270,8 @@ export const SoftwareLabApp: React.FC<SoftwareLabAppProps> = ({ onOpenApp }) => 
 
                 {codeHighlights.length === 0 ? (
                   <ContentEmptyState
-                    title="Code Highlights Index — Awaiting Documentation Snippets"
-                    description="Key architectural implementations and annotated source excerpts from project_documentation.codeHighlights will index here automatically when published."
-                    collectionKey="project_documentation"
-                    schemaFields={['codeHighlights[].title', 'language', 'snippet', 'caption']}
+                    title="No code highlights published yet"
+                    description="Key implementation snippets and annotated excerpts from published case studies will appear here automatically."
                   />
                 ) : (
                   <div className="space-y-4">
@@ -334,8 +324,7 @@ export const SoftwareLabApp: React.FC<SoftwareLabAppProps> = ({ onOpenApp }) => 
                     Software Engineering Domains
                   </h3>
                   <p className="text-xs text-slate-600 leading-relaxed">
-                    Configured focus areas in the <span className="font-mono-tabular">specialties</span>{' '}
-                    collection for Software Lab:
+                    Key areas of software engineering focus in Software Lab:
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                     {(specialty?.focusAreas ?? []).map((area) => (

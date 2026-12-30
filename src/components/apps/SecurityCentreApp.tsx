@@ -64,7 +64,7 @@ export const SecurityCentreApp: React.FC = () => {
     return (
       <div className="p-6 sm:p-8 h-full overflow-y-auto os-scroll bg-white/75">
         <ContentErrorState
-          message={error ?? 'Security Centre records could not be retrieved.'}
+          message={error ?? 'Security Centre content could not be loaded right now.'}
           onRetry={retry}
         />
       </div>
@@ -117,8 +117,8 @@ export const SecurityCentreApp: React.FC = () => {
           })}
         </div>
 
-        <span className="font-mono-tabular text-xs text-slate-500 hidden sm:inline">
-          read-only · public-safe scope
+        <span className="text-xs text-slate-500 hidden sm:inline">
+          Published security notes
         </span>
       </div>
 
@@ -139,15 +139,8 @@ export const SecurityCentreApp: React.FC = () => {
             <>
               {securityProjects.length === 0 ? (
                 <ContentEmptyState
-                  title="Security Projects — Awaiting Published Write-ups"
-                  description="Defensive tooling, IAM/trust architectures, security engineering builds, and sanitized technical documentation will render here once published in the CMS."
-                  collectionKey="projects"
-                  schemaFields={[
-                    'title',
-                    'kind (project | investigation | research)',
-                    'technologies',
-                    'project_documentation',
-                  ]}
+                  title="No security projects published yet"
+                  description="Defensive tooling, IAM/trust architectures, security engineering builds and sanitised technical write-ups will appear here once published."
                 />
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -173,10 +166,8 @@ export const SecurityCentreApp: React.FC = () => {
             <>
               {investigations.length === 0 ? (
                 <ContentEmptyState
-                  title="Technical Investigations — Awaiting Case Notes"
-                  description="Post-incident reviews, vulnerability analyses, and defensive investigation logs (kind: 'investigation') will display here once published."
-                  collectionKey="projects"
-                  schemaFields={['kind: investigation', 'problem', 'challenges', 'results']}
+                  title="No technical investigations published yet"
+                  description="Post-incident reviews, vulnerability analyses and defensive investigation notes will appear here once published."
                 />
               ) : (
                 <div className="space-y-4">
@@ -202,10 +193,8 @@ export const SecurityCentreApp: React.FC = () => {
             <>
               {learningAndResearch.length === 0 ? (
                 <ContentEmptyState
-                  title="Security Learning & Research — Awaiting Study Logs"
-                  description="Applied cybersecurity research notes, protocol studies, and defensive engineering labs (kind: 'research') will populate here from the private CMS."
-                  collectionKey="projects"
-                  schemaFields={['kind: research', 'overview', 'architectureNotes']}
+                  title="No security research notes published yet"
+                  description="Applied cybersecurity research notes, protocol studies and defensive engineering labs will appear here once published."
                 />
               ) : (
                 <div className="space-y-4">
@@ -234,9 +223,8 @@ export const SecurityCentreApp: React.FC = () => {
                   Cybersecurity Focus Domains
                 </h3>
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  Public-facing JEYCYN OS views strictly consume read-only, published security
-                  documentation via <span className="font-mono-tabular">ContentRepository</span>.
-                  No administrative routes or credentials exist on the client environment.
+                  Only public, published security documentation is shown here. Private
+                  administrative tools and credentials are never included on the public site.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                   {(specialty?.focusAreas ?? []).map((area) => (

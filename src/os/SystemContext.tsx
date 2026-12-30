@@ -102,6 +102,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [notifications, setNotifications] = useState<OSNotification[]>(() =>
     preferences.persistNotificationHistory ? loadStoredNotifications() : []
   );
+  const notificationsRef = useRef<OSNotification[]>(notifications);
+  useEffect(() => {
+    notificationsRef.current = notifications;
+  }, [notifications]);
   const [toasts, setToasts] = useState<OSNotification[]>([]);
   const [notificationCentreOpen, setNotificationCentreOpen] = useState(false);
   const [quickSettingsOpen, setQuickSettingsOpen] = useState(false);
@@ -132,7 +136,8 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         return;
       }
 
-      const result = addNotificationToList(notifications, input);
+      const result = addNotificationToList(notificationsRef.current, input);
+      notificationsRef.current = result.list;
       setNotifications(result.list);
 
       setToasts((prev) => {
@@ -151,7 +156,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         toastTimersRef.current.set(result.item.id, timeoutId);
       }
     },
-    [notifications, preferences, dismissToast]
+    [preferences, dismissToast]
   );
 
   // Sync notifications storage with preference
@@ -222,9 +227,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
       const data = (await response.json()) as BackendHealthPayload;
       setBackendHealth(data);
-      setBackendHealthStatus('connected');
+      const isHealthy = data?.ok === true;
+      setBackendHealthStatus(isHealthy ? 'connected' : 'unreachable');
       setHealthCheckedAt(new Date().toISOString());
-      return 'connected';
+      return isHealthy ? 'connected' : 'unreachable';
     } catch {
       setBackendHealth(null);
       setBackendHealthStatus('unreachable');
@@ -240,7 +246,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     void checkBackendHealth();
   }, [checkBackendHealth]);
 
-  // Notify on genuine CMS sync failure transition
+  // Notify on genuine content refresh failure transition
   const prevCmsSourceRef = useRef<string | null>(null);
   useEffect(() => {
     if (prevCmsSourceRef.current !== 'supabase-error' && connectionSource === 'supabase-error') {
@@ -248,10 +254,10 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         dedupeKey: 'cms-sync-error',
         category: 'content',
         type: 'error',
-        title: 'CMS Sync Failed',
-        message: cmsError ?? 'Unable to synchronize published records from Supabase.',
+        title: 'Content Refresh Failed',
+        message: 'Unable to load the latest published content right now.',
         action: {
-          label: 'Retry Sync',
+          label: 'Retry Refresh',
           actionType: 'retry-sync',
         },
       });
@@ -274,19 +280,19 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               dedupeKey: 'system-status-refresh',
               category: 'system',
               type: 'info',
-              title: 'System Status Verified',
+              title: 'Server Status Checked',
               message:
                 cmsStatus === 'error'
-                  ? 'API health verified; CMS sync reported an issue.'
-                  : 'API health check passed and portfolio repository refreshed.',
+                  ? 'The server responded, but the latest content could not be loaded.'
+                  : 'The server responded and a content refresh has been requested.',
             });
           } else {
             notify({
               dedupeKey: 'system-status-refresh',
               category: 'system',
               type: 'warning',
-              title: 'Backend API Unreachable',
-              message: 'Could not reach /api/health endpoint.',
+              title: 'Server Unavailable',
+              message: 'The server could not be reached right now. Please try again shortly.',
             });
           }
         }
@@ -330,7 +336,7 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       category: 'system',
       type: 'info',
       title: 'Search History Cleared',
-      message: 'Local OS search query history has been removed.',
+      message: 'Recent search history on this browser has been removed.',
     });
   }, [notify]);
 
@@ -393,13 +399,18 @@ export const SystemProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const dismissNotification = useCallback(
     (id: string) => {
-      setNotifications((prev) => dismissNotificationFromList(prev, id));
+      setNotifications((prev) => {
+        const next = dismissNotificationFromList(prev, id);
+        notificationsRef.current = next;
+        return next;
+      });
       dismissToast(id);
     },
     [dismissToast]
   );
 
   const clearNotifications = useCallback(() => {
+    notificationsRef.current = [];
     setNotifications([]);
     setToasts([]);
     clearStoredNotifications();

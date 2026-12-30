@@ -46,6 +46,9 @@ export interface AchievementRecord {
   dateLabel?: string;
   summary: string;
   verificationUrl?: string;
+  mediaAssetIds?: string[];
+  videoUrl?: string;
+  featured?: boolean;
   order: number;
   published: boolean;
   updatedAt: string;
@@ -201,7 +204,10 @@ export interface CommunityActivityRecord {
   impactNotes?: string;
   participantsOrReach?: string;
   mediaAssetIds?: string[];
+  videoUrl?: string;
   externalUrl?: string;
+  featured?: boolean;
+  order?: number;
   status?: PublicationStatus;
   published: boolean;
   updatedAt: string;

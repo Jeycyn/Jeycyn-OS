@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { Edit3, FolderOutput, Trash2, X } from 'lucide-react';
 import { DesktopFolderItem, DesktopShortcutItem, OSAppId } from '../../os/types';
@@ -30,6 +30,28 @@ export const DesktopFolderModal: React.FC<DesktopFolderModalProps> = ({
 }) => {
   const [editingTitle, setEditingTitle] = useState(false);
   const [draftTitle, setDraftTitle] = useState(folder.label);
+  const dialogRef = useRef<HTMLElement>(null);
+  const renameBtnRef = useRef<HTMLButtonElement>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+  const launchedAppRef = useRef(false);
+
+  useEffect(() => {
+    prevFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const timer = window.setTimeout(() => {
+      dialogRef.current?.focus();
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      if (
+        !launchedAppRef.current &&
+        prevFocusRef.current &&
+        document.contains(prevFocusRef.current)
+      ) {
+        prevFocusRef.current.focus();
+      }
+    };
+  }, []);
 
   const commitTitle = () => {
     setEditingTitle(false);
@@ -42,6 +64,8 @@ export const DesktopFolderModal: React.FC<DesktopFolderModalProps> = ({
 
   return (
     <motion.section
+      ref={dialogRef}
+      tabIndex={-1}
       role="dialog"
       aria-label={`${folder.label} folder`}
       initial={{ opacity: 0, scale: 0.96, y: 10 }}
@@ -49,7 +73,7 @@ export const DesktopFolderModal: React.FC<DesktopFolderModalProps> = ({
       exit={{ opacity: 0, scale: 0.96, y: 8 }}
       transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
       onClick={(e) => e.stopPropagation()}
-      className={`fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 w-[440px] max-w-[calc(100vw-32px)] rounded-2xl border border-slate-200/90 shadow-[0_28px_70px_-18px_rgba(15,23,42,0.22)] overflow-hidden ${
+      className={`fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 w-[440px] max-w-[calc(100vw-32px)] rounded-2xl border border-slate-200/90 shadow-[0_28px_70px_-18px_rgba(15,23,42,0.22)] overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 ${
         elevatedGlass
           ? 'bg-white/88 backdrop-blur-2xl'
           : 'bg-white/97 backdrop-blur-md'
@@ -62,30 +86,41 @@ export const DesktopFolderModal: React.FC<DesktopFolderModalProps> = ({
             <input
               type="text"
               autoFocus
+              aria-label="Folder name"
               value={draftTitle}
               onChange={(e) => setDraftTitle(e.target.value)}
               onBlur={commitTitle}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') commitTitle();
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  commitTitle();
+                  window.setTimeout(() => renameBtnRef.current?.focus(), 0);
+                }
                 if (e.key === 'Escape') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.nativeEvent.stopPropagation();
                   setDraftTitle(folder.label);
                   setEditingTitle(false);
+                  window.setTimeout(() => renameBtnRef.current?.focus(), 0);
                 }
               }}
-              className="px-2 py-1 text-sm font-semibold text-[#0F172A] rounded-md border border-[#2563EB] bg-white focus:outline-none w-full"
+              className="px-2 py-1 text-sm font-semibold text-[#0F172A] rounded-md border border-[#2563EB] bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 w-full"
             />
           ) : (
             <button
+              ref={renameBtnRef}
               type="button"
               onClick={() => {
                 setDraftTitle(folder.label);
                 setEditingTitle(true);
               }}
-              className="flex items-center gap-1.5 text-sm font-semibold text-[#0F172A] hover:text-[#2563EB] truncate"
+              aria-label={`Rename folder ${folder.label}`}
+              className="flex items-center gap-1.5 text-sm font-semibold text-[#0F172A] hover:text-[#2563EB] truncate rounded-md px-1 -ml-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
               title="Click to rename folder"
             >
               <span className="truncate">{folder.label}</span>
-              <Edit3 size={12} className="text-slate-400 shrink-0" />
+              <Edit3 size={12} className="text-slate-400 shrink-0" aria-hidden="true" />
             </button>
           )}
         </div>
@@ -96,7 +131,7 @@ export const DesktopFolderModal: React.FC<DesktopFolderModalProps> = ({
             onClick={() => onDeleteFolder(folder.id)}
             title="Delete folder (returns shortcuts to desktop)"
             aria-label="Delete folder"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
           >
             <Trash2 size={14} />
           </button>
@@ -104,7 +139,7 @@ export const DesktopFolderModal: React.FC<DesktopFolderModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close folder"
-            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-[#0F172A] hover:bg-slate-200/60 transition-colors"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-[#0F172A] hover:bg-slate-200/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
           >
             <X size={15} />
           </button>
@@ -141,6 +176,7 @@ export const DesktopFolderModal: React.FC<DesktopFolderModalProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    launchedAppRef.current = true;
                     onOpenApp(shortcut.appId);
                     onClose();
                   }}
@@ -157,7 +193,7 @@ export const DesktopFolderModal: React.FC<DesktopFolderModalProps> = ({
                   onClick={() => onMoveOutToDesktop(shortcut.id)}
                   title="Move back to Desktop"
                   aria-label={`Move ${shortcut.label} to Desktop`}
-                  className="opacity-0 group-hover:opacity-100 focus:opacity-100 absolute top-1.5 right-1.5 w-6 h-6 rounded-md bg-white border border-slate-200 flex items-center justify-center text-slate-500 hover:text-[#2563EB] transition-opacity shadow-xs"
+                  className="opacity-0 group-hover:opacity-100 focus:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 absolute top-1.5 right-1.5 w-6 h-6 rounded-md bg-white border border-slate-200 flex items-center justify-center text-slate-500 hover:text-[#2563EB] transition-opacity shadow-xs"
                 >
                   <FolderOutput size={12} />
                 </button>

@@ -315,7 +315,7 @@ export function searchGlobalContent(
           id: `doc:${project.id}`,
           category: 'documentation',
           categoryLabel: 'Documentation',
-          title: `${project.title} — Technical Monograph`,
+          title: `${project.title} — Case Study`,
           subtitle: `${specTitle} · Engineering Documentation`,
           snippet: buildContextSnippet(docMatch || doc.overview, tokens),
           score: docScore,
@@ -327,7 +327,7 @@ export function searchGlobalContent(
             projectSlug: project.slug,
             docSection: 'overview',
           },
-          badge: 'Monograph',
+          badge: 'Case Study',
         });
       }
     }

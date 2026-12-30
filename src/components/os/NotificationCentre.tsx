@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   AlertCircle,
@@ -125,6 +125,28 @@ export const NotificationCentrePopover: React.FC = () => {
     refreshSystemStatus,
   } = useSystem();
 
+  const panelRef = useRef<HTMLDivElement>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+  const navigatedRef = useRef(false);
+
+  useEffect(() => {
+    if (!notificationCentreOpen) {
+      if (!navigatedRef.current && prevFocusRef.current && document.contains(prevFocusRef.current)) {
+        prevFocusRef.current.focus();
+      }
+      navigatedRef.current = false;
+      return;
+    }
+
+    prevFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    navigatedRef.current = false;
+    const timer = window.setTimeout(() => {
+      panelRef.current?.focus();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [notificationCentreOpen]);
+
   if (!notificationCentreOpen) return null;
 
   const isTopBar = preferences.taskbarPosition === 'top';
@@ -135,6 +157,7 @@ export const NotificationCentrePopover: React.FC = () => {
   const handleAction = (item: OSNotification) => {
     markRead(item.id);
     if (!item.action) return;
+    navigatedRef.current = true;
     if (item.action.intent) {
       openWithIntent(item.action.intent);
     } else if (item.action.actionType === 'retry-sync') {
@@ -149,10 +172,12 @@ export const NotificationCentrePopover: React.FC = () => {
 
   return (
     <div
+      ref={panelRef}
+      tabIndex={-1}
       role="dialog"
       aria-label="Notification Centre"
       onClick={(e) => e.stopPropagation()}
-      className={`fixed right-3 z-50 w-[min(368px,calc(100vw-1.5rem))] rounded-2xl border border-slate-200/90 shadow-[0_24px_60px_-15px_rgba(15,23,42,0.22)] overflow-hidden ${surfaceClass} ${
+      className={`fixed right-3 z-50 w-[min(368px,calc(100vw-1.5rem))] rounded-2xl border border-slate-200/90 shadow-[0_24px_60px_-15px_rgba(15,23,42,0.22)] overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 ${surfaceClass} ${
         isTopBar ? 'top-16' : 'bottom-16'
       }`}
     >
@@ -172,7 +197,7 @@ export const NotificationCentrePopover: React.FC = () => {
               type="button"
               onClick={markAllRead}
               title="Mark all read"
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-slate-600 hover:text-[#2563EB] hover:bg-slate-100"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium text-slate-600 hover:text-[#2563EB] hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
             >
               <CheckCheck size={12} />
               <span>Read all</span>
@@ -182,8 +207,9 @@ export const NotificationCentrePopover: React.FC = () => {
             <button
               type="button"
               onClick={clearNotifications}
+              aria-label="Clear notifications"
               title="Clear notifications"
-              className="p-1.5 rounded-md text-slate-500 hover:text-rose-600 hover:bg-rose-50"
+              className="p-1.5 rounded-md text-slate-500 hover:text-rose-600 hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
             >
               <Trash2 size={13} />
             </button>
@@ -197,8 +223,8 @@ export const NotificationCentrePopover: React.FC = () => {
             <Bell size={20} className="mx-auto text-slate-300" />
             <div className="text-xs font-semibold text-[#0F172A]">All caught up</div>
             <p className="text-[11px] text-slate-500 leading-relaxed">
-              Verified system events—such as CMS sync updates, connectivity changes, and confirmed
-              enquiry submissions—appear here.
+              System events—such as content updates, connectivity changes, and confirmed enquiry
+              submissions—appear here.
             </p>
           </div>
         ) : (
@@ -261,10 +287,11 @@ export const NotificationCentrePopover: React.FC = () => {
         <button
           type="button"
           onClick={() => {
+            navigatedRef.current = true;
             setNotificationCentreOpen(false);
             openSettingsTab('notifications');
           }}
-          className="font-medium text-[#2563EB] hover:underline"
+          className="font-medium text-[#2563EB] hover:underline rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
         >
           Notification Settings
         </button>

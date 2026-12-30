@@ -29,10 +29,7 @@ interface StageTransform {
 }
 
 const CARD_SIZE_CLASS =
-  'w-[250px] sm:w-[310px] xl:w-[380px] [@media(max-height:640px)]:w-[230px] aspect-[16/10]';
-
-const STAGE_HEIGHT_CLASS =
-  'h-[176px] sm:h-[212px] xl:h-[258px] [@media(max-height:640px)]:h-[160px]';
+  'w-[clamp(180px,41%,380px)] [@media(max-height:640px)]:w-[clamp(165px,36%,320px)] aspect-[16/10]';
 
 const SPRING = { type: 'spring' as const, stiffness: 240, damping: 27, mass: 0.9 };
 
@@ -240,11 +237,6 @@ export const LivingDesktopCenter: React.FC<LivingDesktopCenterProps> = ({
     if (url) setBrokenUrls((prev) => ({ ...prev, [url]: true }));
   };
 
-  const topClass = preferences.taskbarPosition === 'top' ? 'top-20 bottom-6' : 'top-6 bottom-20';
-  const sideLaneClass = preferences.showDesktopIcons
-    ? 'left-6 lg:left-[236px] right-6 lg:right-[334px]'
-    : 'left-6 right-6 lg:right-[334px]';
-
   const reducedMotion = preferences.reducedMotion;
   const bioText = profile.summary?.trim() || profile.philosophy?.trim();
 
@@ -252,9 +244,7 @@ export const LivingDesktopCenter: React.FC<LivingDesktopCenterProps> = ({
   const ghostOffsets = [-1, 1].filter((o) => !occupiedOffsets.has(o));
 
   return (
-    <div
-      className={`fixed z-[3] ${topClass} ${sideLaneClass} flex flex-col items-center justify-center gap-8 xl:gap-10 [@media(max-height:640px)]:gap-5 pointer-events-none px-2`}
-    >
+    <div className="relative z-[3] w-full h-full min-w-0 flex flex-col items-center justify-center gap-[clamp(1.25rem,3vh,2.5rem)] pointer-events-none px-[clamp(0.25rem,1.5vw,1rem)]">
       {/* A. Upper-Center Open-Canvas Profile Header (no card box) */}
       <motion.button
         type="button"
@@ -266,30 +256,30 @@ export const LivingDesktopCenter: React.FC<LivingDesktopCenterProps> = ({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reducedMotion ? 0 : 0.36, ease: [0.16, 1, 0.3, 1] }}
         aria-label={`Open profile for ${profile.fullName}`}
-        className="pointer-events-auto group relative flex items-center gap-5 sm:gap-7 max-w-2xl px-2 py-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/45 rounded-3xl"
+        className="pointer-events-auto group relative flex items-center gap-[clamp(0.875rem,2vw,1.75rem)] w-full max-w-2xl justify-center px-2 py-1 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/45 rounded-3xl"
       >
         <div className="relative shrink-0">
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute -inset-3 rounded-full bg-gradient-to-br from-white/80 via-white/40 to-sky-200/40 border border-white/90 shadow-[0_12px_32px_-10px_rgba(37,99,235,0.35)] backdrop-blur-sm transition-transform duration-300 group-hover:scale-105"
+            className="pointer-events-none absolute -inset-[clamp(0.45rem,0.8vw,0.75rem)] rounded-full bg-gradient-to-br from-white/80 via-white/40 to-sky-200/40 border border-white/90 shadow-[0_12px_32px_-10px_rgba(37,99,235,0.35)] backdrop-blur-sm transition-transform duration-300 group-hover:scale-105"
           />
           <AvatarImage
             src={avatarUrl}
             alt={avatarAsset?.alt || profile.fullName}
             name={profile.alias || profile.fullName}
-            className="relative w-24 h-24 [@media(max-height:640px)]:w-20 [@media(max-height:640px)]:h-20 rounded-full ring-2 ring-white/90 shadow-lg text-2xl transition-transform duration-300 group-hover:scale-[1.03]"
+            className="relative w-[clamp(4.5rem,7vw,7rem)] h-[clamp(4.5rem,7vw,7rem)] rounded-full ring-2 ring-white/90 shadow-lg text-2xl transition-transform duration-300 group-hover:scale-[1.03]"
           />
         </div>
 
         <div className="relative min-w-0 flex flex-col items-start">
-          <h1 className="font-display text-2xl sm:text-[32px] xl:text-[38px] font-bold tracking-tight text-[#0F172A] leading-[1.08] text-balance">
+          <h1 className="font-display text-[clamp(1.65rem,3.2vw,3rem)] font-bold tracking-tight text-[#0F172A] leading-[1.08] text-balance">
             {profile.fullName}
           </h1>
-          <p className="text-sm sm:text-base font-semibold text-[#2563EB] mt-1.5 leading-snug">
+          <p className="text-[clamp(0.875rem,1.25vw,1.15rem)] font-semibold text-[#2563EB] mt-[clamp(0.25rem,0.6vw,0.375rem)] leading-snug">
             {profile.headline}
           </p>
           {bioText && (
-            <p className="text-[13px] sm:text-sm text-[#334155] leading-relaxed mt-1.5 max-w-md line-clamp-2 text-pretty">
+            <p className="text-[clamp(0.85rem,1.05vw,1rem)] text-[#334155] leading-relaxed mt-[clamp(0.25rem,0.6vw,0.375rem)] max-w-[min(100%,56ch)] line-clamp-2 text-pretty">
               {bioText}
             </p>
           )}
@@ -305,12 +295,18 @@ export const LivingDesktopCenter: React.FC<LivingDesktopCenterProps> = ({
         aria-label="Projects Gallery"
         tabIndex={0}
         onKeyDown={handleGalleryKeyDown}
-        className="relative w-full max-w-[880px] flex flex-col items-center gap-9 [@media(max-height:640px)]:gap-7 focus:outline-none pointer-events-none"
+        className="relative w-full max-w-4xl mx-auto overflow-x-clip flex flex-col items-center gap-[clamp(1.5rem,3.5vh,2.25rem)] focus:outline-none pointer-events-none"
       >
         <div
-          className={`relative w-full ${STAGE_HEIGHT_CLASS} flex items-center justify-center`}
+          className="relative w-full flex items-center justify-center"
           style={{ perspective: '1200px', transformStyle: 'preserve-3d' }}
         >
+          {/* Invisible sizing spacer so stage height always matches the fluid center card height */}
+          <div
+            aria-hidden="true"
+            className={`invisible pointer-events-none shrink-0 ${CARD_SIZE_CLASS}`}
+          />
+
           <GalleryPlatform />
 
           {ghostOffsets.map((offset) => (
@@ -321,7 +317,7 @@ export const LivingDesktopCenter: React.FC<LivingDesktopCenterProps> = ({
             <div
               onClick={(e) => e.stopPropagation()}
               style={{ zIndex: 10 }}
-              className={`pointer-events-auto relative ${CARD_SIZE_CLASS} max-w-[420px] rounded-[22px] overflow-hidden border border-white/85 bg-gradient-to-br from-[#0F1F3D] via-[#13294E] to-[#1E3A6D] shadow-[0_24px_60px_-15px_rgba(15,23,42,0.28)] text-white`}
+              className={`pointer-events-auto absolute ${CARD_SIZE_CLASS} max-w-[420px] rounded-[22px] overflow-hidden border border-white/85 bg-gradient-to-br from-[#0F1F3D] via-[#13294E] to-[#1E3A6D] shadow-[0_24px_60px_-15px_rgba(15,23,42,0.28)] text-white`}
             >
               <span
                 aria-hidden="true"

@@ -1,6 +1,68 @@
 import crypto from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { Resend } from 'resend';
 import { contactEnquirySubmissionSchema } from '../src/cms/validation.ts';
+
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function normalizeResendEnvValue(raw: string | undefined): string {
+  let value = (raw || '').trim();
+  if (
+    value.length >= 2 &&
+    ((value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'")))
+  ) {
+    value = value.slice(1, -1).trim();
+  }
+  return value;
+}
+
+export function resolveResendConfig(env: NodeJS.ProcessEnv = process.env): {
+  apiKey: string;
+  toEmail: string;
+  fromEmail: string;
+} {
+  const apiKey = normalizeResendEnvValue(env.RESEND_API_KEY);
+  const toEmail =
+    normalizeResendEnvValue(env.CONTACT_TO_EMAIL) ||
+    normalizeResendEnvValue(env.CONTACT_NOTIFY_EMAIL) ||
+    'jeffjeycyn@gmail.com';
+  const fromEmail =
+    normalizeResendEnvValue(env.RESEND_FROM_EMAIL) ||
+    normalizeResendEnvValue(env.CONTACT_FROM_EMAIL) ||
+    'onboarding@resend.dev';
+  return { apiKey, toEmail, fromEmail };
+}
+
+/**
+ * Accepts either { name, email, topic, message } or legacy { senderName, senderEmail, topic, message }.
+ */
+export function normalizeContactRequestBody(body: unknown): unknown {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return body;
+  const record = body as Record<string, unknown>;
+  return {
+    ...record,
+    senderName:
+      typeof record.senderName === 'string'
+        ? record.senderName
+        : typeof record.name === 'string'
+          ? record.name
+          : '',
+    senderEmail:
+      typeof record.senderEmail === 'string'
+        ? record.senderEmail
+        : typeof record.email === 'string'
+          ? record.email
+          : '',
+  };
+}
 
 export interface RateLimitCheck {
   allowed: boolean;
@@ -318,6 +380,7 @@ export interface EmailRelayResult {
   configured: boolean;
   sent: boolean;
   providerId?: string;
+  statusCode?: number;
   error?: string;
 }
 
@@ -325,15 +388,20 @@ export interface ContactSubmissionResponse {
   httpStatus: number;
   body: {
     ok: boolean;
+    id?: string;
     code:
       | 'ENQUIRY_STORED'
+      | 'ENQUIRY_SENT'
       | 'VALIDATION_ERROR'
       | 'RATE_LIMITED'
       | 'IDEMPOTENCY_CONFLICT'
       | 'SPAM_REJECTED'
       | 'BACKEND_UNCONFIGURED'
+      | 'EMAIL_NOT_CONFIGURED'
+      | 'EMAIL_ERROR'
       | 'DATABASE_ERROR';
     message: string;
+    error?: string;
     persisted: boolean;
     enquiryId?: string;
     createdAt?: string;
@@ -417,9 +485,8 @@ export function isServerSupabaseConfigured(env: NodeJS.ProcessEnv = process.env)
 }
 
 export function isEmailRelayConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
-  const resendKey = (env.RESEND_API_KEY || '').trim();
-  const notifyEmail = (env.CONTACT_NOTIFY_EMAIL || '').trim();
-  return resendKey.length >= 10 && !resendKey.includes('YOUR_RESEND') && notifyEmail.includes('@');
+  const { apiKey, toEmail } = resolveResendConfig(env);
+  return apiKey.length >= 10 && !apiKey.includes('YOUR_RESEND') && toEmail.includes('@');
 }
 
 // Reuse a singleton server-side Supabase client per URL/key tuple instead of allocating per request.
@@ -627,59 +694,135 @@ export async function dispatchEnquiryEmailViaResend(
   },
   env: NodeJS.ProcessEnv = process.env
 ): Promise<EmailRelayResult> {
-  if (!isEmailRelayConfigured(env)) {
+  const { apiKey, toEmail, fromEmail } = resolveResendConfig(env);
+  const configured = isEmailRelayConfigured(env);
+
+  if (!configured) {
+    console.log('[contact/resend] Skipped send — config missing:', {
+      resendApiKeyPresent: Boolean(apiKey),
+      from: fromEmail,
+      to: toEmail,
+    });
     return { configured: false, sent: false };
   }
-
-  const resendKey = (env.RESEND_API_KEY || '').trim();
-  const toEmail = (env.CONTACT_NOTIFY_EMAIL || '').trim();
-  const fromEmail = (env.CONTACT_FROM_EMAIL || 'JEYCYN OS <onboarding@resend.dev>').trim();
 
   const safeTopic = sanitizeHeaderText(input.topic, 100);
   const safeName = sanitizeHeaderText(input.senderName, 140);
   const safeReplyTo = sanitizeHeaderText(input.senderEmail, 200);
+  const safeTo = sanitizeHeaderText(toEmail, 200);
+  const safeFrom = sanitizeHeaderText(fromEmail, 200);
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
+  const escapedName = escapeHtml(safeName);
+  const escapedEmail = escapeHtml(safeReplyTo);
+  const escapedTopic = escapeHtml(safeTopic);
+  const escapedMessage = escapeHtml(input.message).replace(/\r?\n/g, '<br />');
+
+  const html = `<!doctype html>
+<html>
+  <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; color: #0F172A; background: #F6F8FB; padding: 24px;">
+    <div style="max-width: 600px; margin: 0 auto; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 24px;">
+      <p style="margin: 0 0 8px; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #2563EB; font-weight: 600;">
+        JEYCYN OS · Contact Enquiry
+      </p>
+      <h2 style="margin: 0 0 16px; font-size: 20px; color: #0F172A;">
+        ${escapedTopic}
+      </h2>
+      <p style="margin: 0 0 6px; font-size: 14px; color: #334155;">
+        <strong>From:</strong> ${escapedName} &lt;${escapedEmail}&gt;
+      </p>
+      <p style="margin: 0 0 16px; font-size: 14px; color: #334155;">
+        <strong>Topic:</strong> ${escapedTopic}
+      </p>
+      <div style="padding: 16px; border-radius: 10px; background: #F8FAFC; border: 1px solid #E2E8F0; font-size: 14px; line-height: 1.6; color: #0F172A;">
+        ${escapedMessage}
+      </div>
+    </div>
+  </body>
+</html>`;
+
+  console.log('[contact/resend] Before send:', {
+    resendApiKeyPresent: Boolean(apiKey),
+    resendApiKeyStartsWithRe: apiKey.startsWith('re_'),
+    resendApiKeyLength: apiKey.length,
+    from: safeFrom,
+    to: [safeTo],
+  });
+
   try {
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      signal: controller.signal,
-      headers: {
-        Authorization: `Bearer ${resendKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: fromEmail,
-        to: [toEmail],
-        reply_to: safeReplyTo,
+    const resend = new Resend(apiKey);
+    const { data, error } = await withServerTimeout(
+      resend.emails.send({
+        from: safeFrom,
+        to: [safeTo],
+        replyTo: safeReplyTo,
         subject: `[JEYCYN OS · ${safeTopic}] Enquiry from ${safeName}`,
         text: `From: ${safeName} <${safeReplyTo}>\nTopic: ${safeTopic}\n\n${input.message}`,
+        html,
       }),
-    });
+      10000,
+      'resend_send_email'
+    );
 
-    if (!res.ok) {
+    console.log('[contact/resend] After send:', { data, error });
+
+    if (error) {
+      const maybeStatus = (error as { statusCode?: unknown }).statusCode;
+      const statusCode =
+        typeof maybeStatus === 'number' && maybeStatus >= 400 && maybeStatus <= 599
+          ? maybeStatus
+          : 500;
+      const rawMsg = error.message || 'Resend rejected the email request.';
+      if (/api key is invalid/i.test(rawMsg)) {
+        const rawEnvKey = env.RESEND_API_KEY ?? '';
+        const flags = [
+          `startsWithRe=${apiKey.startsWith('re_')}`,
+          `len=${apiKey.length}`,
+          /\s/.test(apiKey) ? 'hasSpace=true' : '',
+          /^bearer\s+/i.test(apiKey) ? 'hasBearer=true' : '',
+          /^RESEND_API_KEY=/i.test(apiKey) ? 'hasEnvPrefix=true' : '',
+          rawEnvKey !== apiKey ? 'trimmed=true' : '',
+        ]
+          .filter(Boolean)
+          .join(', ');
+        return {
+          configured: true,
+          sent: false,
+          statusCode,
+          error: `${rawMsg} (${flags}). Update RESEND_API_KEY in Secrets.`,
+        };
+      }
       return {
         configured: true,
         sent: false,
-        error: `Email provider rejected request (HTTP ${res.status}).`,
+        statusCode,
+        error: rawMsg,
       };
     }
 
-    const json = (await res.json()) as { id?: string };
+    if (!data?.id) {
+      return {
+        configured: true,
+        sent: false,
+        statusCode: 500,
+        error: 'Resend did not return a message ID.',
+      };
+    }
+
     return {
       configured: true,
-      sent: Boolean(json?.id),
-      providerId: json?.id,
+      sent: true,
+      providerId: data.id,
     };
   } catch (err) {
+    console.log('[contact/resend] Send threw exception:', {
+      error: err instanceof Error ? err.message : String(err),
+    });
     return {
       configured: true,
       sent: false,
-      error: err instanceof Error ? err.message : 'Email relay timeout or network failure.',
+      statusCode: 500,
+      error: err instanceof Error ? err.message : 'Email delivery timeout or network failure.',
     };
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -1074,6 +1217,358 @@ export async function handleContactEnquirySubmission(params: {
     try {
       const response = await promise;
       if (response.httpStatus === 201 && response.body.persisted) {
+        params.idempotencyCache.setCompleted(idempotencyKey, payloadHash, response, nowMs);
+      }
+      return response;
+    } catch (err) {
+      releaseAllSlots();
+      throw err;
+    } finally {
+      params.idempotencyCache.clearInFlight(idempotencyKey);
+    }
+  }
+
+  try {
+    return await execute();
+  } catch (err) {
+    releaseAllSlots();
+    throw err;
+  }
+}
+
+/**
+ * Direct server-side Resend delivery handler used when Supabase server persistence
+ * is not configured. Validates input, checks spam/rate limits/idempotency, sends via
+ * the Resend SDK, and propagates real 4xx/5xx error statuses without faking success.
+ */
+export async function handleDirectResendContactSubmission(params: {
+  body: unknown;
+  ip: string;
+  nowMs?: number;
+  rateLimiter: SlidingWindowRateLimiter;
+  emailRateLimiter?: SlidingWindowRateLimiter;
+  globalEmailRateLimiter?: SlidingWindowRateLimiter;
+  idempotencyCache?: ContactIdempotencyCache;
+  emailFn?: (input: {
+    senderName: string;
+    senderEmail: string;
+    topic: string;
+    message: string;
+  }) => Promise<EmailRelayResult>;
+  onInternalError?: (event: string, detail: string) => void;
+}): Promise<ContactSubmissionResponse> {
+  const nowMs = params.nowMs ?? Date.now();
+  const ipHash = hashClientIp(params.ip);
+
+  const parsed = contactEnquirySubmissionSchema.safeParse(normalizeContactRequestBody(params.body));
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = String(issue.path[0] ?? 'form');
+      if (!fieldErrors[key]) fieldErrors[key] = issue.message;
+    }
+    return {
+      httpStatus: 400,
+      body: {
+        ok: false,
+        code: 'VALIDATION_ERROR',
+        message: 'Please correct the highlighted enquiry fields.',
+        error: 'Please correct the highlighted enquiry fields.',
+        persisted: false,
+        emailDispatched: false,
+        emailStatus: 'not_configured',
+        fieldErrors,
+      },
+    };
+  }
+
+  const data = parsed.data;
+  const emailHash = hashNormalizedEmail(data.senderEmail);
+  const compositeEmailKey = `${ipHash}::${emailHash}`;
+
+  if (data.website && data.website.trim().length > 0) {
+    return {
+      httpStatus: 400,
+      body: {
+        ok: false,
+        code: 'SPAM_REJECTED',
+        message: 'Automated spam filter rejected this submission.',
+        error: 'Automated spam filter rejected this submission.',
+        persisted: false,
+        emailDispatched: false,
+        emailStatus: 'not_configured',
+      },
+    };
+  }
+
+  if (typeof data.formLoadedAtMs === 'number') {
+    const elapsedMs = nowMs - data.formLoadedAtMs;
+    if (elapsedMs < -60_000) {
+      return {
+        httpStatus: 400,
+        body: {
+          ok: false,
+          code: 'SPAM_REJECTED',
+          message: 'Invalid submission timestamp. Please refresh and try again.',
+          error: 'Invalid submission timestamp. Please refresh and try again.',
+          persisted: false,
+          emailDispatched: false,
+          emailStatus: 'not_configured',
+        },
+      };
+    }
+    if (elapsedMs < 1200) {
+      return {
+        httpStatus: 400,
+        body: {
+          ok: false,
+          code: 'SPAM_REJECTED',
+          message: 'Submission arrived too quickly. Please review your message and try again.',
+          error: 'Submission arrived too quickly. Please review your message and try again.',
+          persisted: false,
+          emailDispatched: false,
+          emailStatus: 'not_configured',
+        },
+      };
+    }
+  }
+
+  const spamScore = computeHeuristicSpamScore({
+    message: data.message,
+    senderName: data.senderName,
+  });
+
+  if (spamScore >= 80) {
+    return {
+      httpStatus: 400,
+      body: {
+        ok: false,
+        code: 'SPAM_REJECTED',
+        message: 'Message flagged by spam protection rules.',
+        error: 'Message flagged by spam protection rules.',
+        persisted: false,
+        emailDispatched: false,
+        emailStatus: 'not_configured',
+      },
+    };
+  }
+
+  const payloadHash = crypto
+    .createHash('sha256')
+    .update(
+      JSON.stringify({
+        ipHash,
+        senderName: data.senderName.trim(),
+        emailHash,
+        topic: sanitizeHeaderText(data.topic, 100),
+        message: data.message.trim(),
+      })
+    )
+    .digest('hex')
+    .slice(0, 32);
+
+  const idempotencyKey =
+    params.idempotencyCache && data.idempotencyKey
+      ? `key:${crypto.createHash('sha256').update(data.idempotencyKey).digest('hex').slice(0, 32)}`
+      : params.idempotencyCache
+        ? `fp:${payloadHash}`
+        : undefined;
+
+  if (params.idempotencyCache && idempotencyKey) {
+    const existing = params.idempotencyCache.getCompleted(idempotencyKey, payloadHash, nowMs);
+    if (existing?.status === 'conflict') {
+      return {
+        httpStatus: 409,
+        body: {
+          ok: false,
+          code: 'IDEMPOTENCY_CONFLICT',
+          message: 'This submission key was already used for a different enquiry. Please try again.',
+          error: 'This submission key was already used for a different enquiry. Please try again.',
+          persisted: false,
+          emailDispatched: false,
+          emailStatus: 'not_configured',
+        },
+      };
+    }
+    if (existing?.status === 'hit') {
+      return {
+        httpStatus: existing.response.httpStatus,
+        body: { ...existing.response.body, duplicate: true },
+      };
+    }
+    const inflight = params.idempotencyCache.getInFlight(idempotencyKey, payloadHash);
+    if (inflight?.status === 'conflict') {
+      return {
+        httpStatus: 409,
+        body: {
+          ok: false,
+          code: 'IDEMPOTENCY_CONFLICT',
+          message: 'This submission key is already in use for a different enquiry. Please try again.',
+          error: 'This submission key is already in use for a different enquiry. Please try again.',
+          persisted: false,
+          emailDispatched: false,
+          emailStatus: 'not_configured',
+        },
+      };
+    }
+    if (inflight?.status === 'hit') {
+      const resolved = await inflight.promise;
+      return {
+        httpStatus: resolved.httpStatus,
+        body: { ...resolved.body, duplicate: true },
+      };
+    }
+  }
+
+  const consumedSlots: Array<{ limiter: SlidingWindowRateLimiter; key: string; ts?: number }> = [];
+  const releaseAllSlots = () => {
+    for (const slot of consumedSlots) {
+      slot.limiter.release(slot.key, slot.ts);
+    }
+  };
+
+  const ipLimit = params.rateLimiter.check(ipHash, nowMs);
+  if (!ipLimit.allowed) {
+    return {
+      httpStatus: 429,
+      body: {
+        ok: false,
+        code: 'RATE_LIMITED',
+        message: `Too many enquiries submitted recently. Please wait ${ipLimit.retryAfterSeconds}s before trying again.`,
+        error: `Too many enquiries submitted recently. Please wait ${ipLimit.retryAfterSeconds}s before trying again.`,
+        persisted: false,
+        emailDispatched: false,
+        emailStatus: 'not_configured',
+        retryAfterSeconds: ipLimit.retryAfterSeconds,
+      },
+    };
+  }
+  consumedSlots.push({ limiter: params.rateLimiter, key: ipHash, ts: ipLimit.slotTimestamp });
+
+  if (params.emailRateLimiter) {
+    const emailLimit = params.emailRateLimiter.check(compositeEmailKey, nowMs);
+    if (!emailLimit.allowed) {
+      releaseAllSlots();
+      return {
+        httpStatus: 429,
+        body: {
+          ok: false,
+          code: 'RATE_LIMITED',
+          message: `Too many enquiries submitted for this email recently. Please wait ${emailLimit.retryAfterSeconds}s before trying again.`,
+          error: `Too many enquiries submitted for this email recently. Please wait ${emailLimit.retryAfterSeconds}s before trying again.`,
+          persisted: false,
+          emailDispatched: false,
+          emailStatus: 'not_configured',
+          retryAfterSeconds: emailLimit.retryAfterSeconds,
+        },
+      };
+    }
+    consumedSlots.push({
+      limiter: params.emailRateLimiter,
+      key: compositeEmailKey,
+      ts: emailLimit.slotTimestamp,
+    });
+  }
+
+  if (params.globalEmailRateLimiter) {
+    const globalLimit = params.globalEmailRateLimiter.check(emailHash, nowMs);
+    if (!globalLimit.allowed) {
+      releaseAllSlots();
+      return {
+        httpStatus: 429,
+        body: {
+          ok: false,
+          code: 'RATE_LIMITED',
+          message: `Too many enquiries submitted for this email recently. Please wait ${globalLimit.retryAfterSeconds}s before trying again.`,
+          error: `Too many enquiries submitted for this email recently. Please wait ${globalLimit.retryAfterSeconds}s before trying again.`,
+          persisted: false,
+          emailDispatched: false,
+          emailStatus: 'not_configured',
+          retryAfterSeconds: globalLimit.retryAfterSeconds,
+        },
+      };
+    }
+    consumedSlots.push({
+      limiter: params.globalEmailRateLimiter,
+      key: emailHash,
+      ts: globalLimit.slotTimestamp,
+    });
+  }
+
+  const emailFn = params.emailFn ?? dispatchEnquiryEmailViaResend;
+
+  const execute = async (): Promise<ContactSubmissionResponse> => {
+    const emailResult = await emailFn({
+      senderName: data.senderName,
+      senderEmail: data.senderEmail,
+      topic: data.topic,
+      message: data.message,
+    });
+
+    if (!emailResult.configured) {
+      releaseAllSlots();
+      const message =
+        'Email sending is not configured on the server (missing RESEND_API_KEY).';
+      return {
+        httpStatus: 503,
+        body: {
+          ok: false,
+          code: 'EMAIL_NOT_CONFIGURED',
+          error: message,
+          message,
+          persisted: false,
+          emailDispatched: false,
+          emailStatus: 'not_configured',
+        },
+      };
+    }
+
+    if (!emailResult.sent || !emailResult.providerId) {
+      releaseAllSlots();
+      const safeError = sanitizeServerLogDetail(
+        emailResult.error ?? 'Failed to deliver email via Resend.',
+        240
+      );
+      params.onInternalError?.('contact_resend_failed', safeError);
+      const httpStatus =
+        emailResult.statusCode && emailResult.statusCode >= 400 && emailResult.statusCode <= 599
+          ? emailResult.statusCode
+          : 500;
+      return {
+        httpStatus,
+        body: {
+          ok: false,
+          code: 'EMAIL_ERROR',
+          error: safeError,
+          message: safeError,
+          persisted: false,
+          emailDispatched: false,
+          emailStatus: 'failed',
+        },
+      };
+    }
+
+    return {
+      httpStatus: 200,
+      body: {
+        ok: true,
+        id: emailResult.providerId,
+        enquiryId: emailResult.providerId,
+        code: 'ENQUIRY_SENT',
+        message: 'Your message has been sent.',
+        persisted: false,
+        emailDispatched: true,
+        emailStatus: 'sent',
+      },
+    };
+  };
+
+  if (params.idempotencyCache && idempotencyKey) {
+    const promise = execute();
+    params.idempotencyCache.setInFlight(idempotencyKey, payloadHash, promise);
+    try {
+      const response = await promise;
+      if (response.httpStatus === 200 && response.body.ok) {
         params.idempotencyCache.setCompleted(idempotencyKey, payloadHash, response, nowMs);
       }
       return response;

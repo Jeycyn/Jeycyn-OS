@@ -43,12 +43,32 @@ export const StartMenu: React.FC<StartMenuProps> = ({
 
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<'all' | OSAppCategory>('all');
+  const menuRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+  const actionLaunchedRef = useRef(false);
 
   useEffect(() => {
-    if (initialFocusSearch) {
-      window.setTimeout(() => inputRef.current?.focus(), 60);
-    }
+    prevFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    actionLaunchedRef.current = false;
+    const timer = window.setTimeout(() => {
+      if (initialFocusSearch) {
+        inputRef.current?.focus();
+      } else {
+        menuRef.current?.focus();
+      }
+    }, 30);
+    return () => {
+      window.clearTimeout(timer);
+      if (
+        !actionLaunchedRef.current &&
+        prevFocusRef.current &&
+        document.contains(prevFocusRef.current)
+      ) {
+        prevFocusRef.current.focus();
+      }
+    };
   }, [initialFocusSearch]);
 
   const pinnedApps = useMemo(
@@ -83,6 +103,7 @@ export const StartMenu: React.FC<StartMenuProps> = ({
   }, [allApps, recentAppIds]);
 
   const handleLaunch = (id: OSAppId) => {
+    actionLaunchedRef.current = true;
     onOpenApp(id);
     onClose();
   };
@@ -93,6 +114,7 @@ export const StartMenu: React.FC<StartMenuProps> = ({
       if (libraryApps.length > 0) {
         handleLaunch(libraryApps[0].appId);
       } else if (cmsMatches.length > 0) {
+        actionLaunchedRef.current = true;
         openWithIntent(cmsMatches[0].intent);
         onClose();
       }
@@ -110,6 +132,8 @@ export const StartMenu: React.FC<StartMenuProps> = ({
 
   return (
     <motion.div
+      ref={menuRef}
+      tabIndex={-1}
       initial={{ opacity: 0, y: isTopBar ? -12 : 14, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: isTopBar ? -8 : 10, scale: 0.98 }}
@@ -117,7 +141,7 @@ export const StartMenu: React.FC<StartMenuProps> = ({
       onClick={(e) => e.stopPropagation()}
       role="dialog"
       aria-label="JEYCYN OS Start Menu"
-      className={`fixed left-4 z-40 w-[680px] max-w-[calc(100vw-32px)] rounded-2xl border border-slate-200/90 shadow-[0_32px_80px_-20px_rgba(15,23,42,0.22)] overflow-hidden ${offsetClass} ${
+      className={`fixed left-4 z-40 w-[680px] max-w-[calc(100vw-32px)] rounded-2xl border border-slate-200/90 shadow-[0_32px_80px_-20px_rgba(15,23,42,0.22)] overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 ${offsetClass} ${
         preferences.elevatedGlassSurfaces
           ? 'bg-white/88 backdrop-blur-2xl'
           : 'bg-white/97 backdrop-blur-md'
@@ -141,12 +165,13 @@ export const StartMenu: React.FC<StartMenuProps> = ({
         <button
           type="button"
           onClick={() => {
+            actionLaunchedRef.current = true;
             onClose();
             openSearch(query);
           }}
-          className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-[#2563EB] hover:border-[#2563EB]/40 whitespace-nowrap shrink-0"
+          className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-[#2563EB] hover:border-[#2563EB]/40 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
         >
-          Global Search
+          Search
         </button>
       </div>
 
@@ -156,7 +181,7 @@ export const StartMenu: React.FC<StartMenuProps> = ({
         <button
           type="button"
           onClick={() => handleLaunch('profile')}
-          className="w-full flex items-center justify-between gap-4 p-3.5 rounded-xl border border-slate-200/80 bg-white/80 hover:border-[#2563EB]/35 hover:bg-[#F8FAFF] transition-colors text-left group"
+          className="w-full flex items-center justify-between gap-4 p-3.5 rounded-xl border border-slate-200/80 bg-white/80 hover:border-[#2563EB]/35 hover:bg-[#F8FAFF] transition-colors text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
         >
           <div className="flex items-center gap-3.5 min-w-0">
             <AvatarImage
@@ -221,13 +246,19 @@ export const StartMenu: React.FC<StartMenuProps> = ({
             <h3 className="text-xs font-semibold text-slate-500 px-1">
               Application Library
             </h3>
-            <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100/90 overflow-x-auto">
+            <div
+              role="tablist"
+              aria-label="Application categories"
+              className="flex items-center gap-1 p-1 rounded-lg bg-slate-100/90 overflow-x-auto"
+            >
               {CATEGORY_TABS.map((cat) => (
                 <button
                   key={cat.id}
                   type="button"
+                  role="tab"
+                  aria-selected={activeCategory === cat.id}
                   onClick={() => setActiveCategory(cat.id)}
-                  className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  className={`px-2.5 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 ${
                     activeCategory === cat.id
                       ? 'bg-white text-[#0F172A] shadow-xs'
                       : 'text-slate-600 hover:text-[#0F172A]'
@@ -251,7 +282,7 @@ export const StartMenu: React.FC<StartMenuProps> = ({
                     key={app.appId}
                     type="button"
                     onClick={() => handleLaunch(app.appId)}
-                    className="flex items-center gap-3 p-2 rounded-xl hover:bg-slate-100/80 transition-colors text-left group"
+                    className="flex items-center gap-3 p-2 rounded-xl hover:bg-slate-100/80 transition-colors text-left group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
                   >
                     <AppIconGlyph appId={app.appId} size="sm" />
                     <div className="min-w-0 flex-1">
@@ -277,12 +308,13 @@ export const StartMenu: React.FC<StartMenuProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  actionLaunchedRef.current = true;
                   onClose();
                   openSearch(query);
                 }}
-                className="text-[11px] font-medium text-[#2563EB] hover:underline"
+                className="text-[11px] font-medium text-[#2563EB] hover:underline rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
               >
-                See all in Global Search
+                See all in Search
               </button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -291,10 +323,11 @@ export const StartMenu: React.FC<StartMenuProps> = ({
                   key={match.id}
                   type="button"
                   onClick={() => {
+                    actionLaunchedRef.current = true;
                     openWithIntent(match.intent);
                     onClose();
                   }}
-                  className="flex items-center gap-3 p-2 rounded-xl border border-slate-200/75 bg-white/80 hover:border-[#2563EB]/40 transition-colors text-left"
+                  className="flex items-center gap-3 p-2 rounded-xl border border-slate-200/75 bg-white/80 hover:border-[#2563EB]/40 transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
                 >
                   <AppIconGlyph appId={match.targetAppId} size="sm" />
                   <div className="min-w-0 flex-1">
@@ -323,7 +356,7 @@ export const StartMenu: React.FC<StartMenuProps> = ({
                   key={item.appId}
                   type="button"
                   onClick={() => handleLaunch(item.appId)}
-                  className="flex items-center gap-3 p-2 rounded-xl bg-white/60 hover:bg-white transition-colors text-left border border-slate-200/60"
+                  className="flex items-center gap-3 p-2 rounded-xl bg-white/60 hover:bg-white transition-colors text-left border border-slate-200/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
                 >
                   <AppIconGlyph appId={item.appId} size="sm" />
                   <div className="min-w-0 flex-1">
@@ -346,10 +379,11 @@ export const StartMenu: React.FC<StartMenuProps> = ({
         <button
           type="button"
           onClick={() => {
+            actionLaunchedRef.current = true;
             onOpenSettings();
             onClose();
           }}
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-[#0F172A] hover:bg-white transition-colors"
+          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-[#0F172A] hover:bg-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
         >
           <SlidersHorizontal size={14} />
           Settings
@@ -358,10 +392,11 @@ export const StartMenu: React.FC<StartMenuProps> = ({
         <button
           type="button"
           onClick={() => {
+            actionLaunchedRef.current = true;
             onClose();
             onReplayBoot();
           }}
-          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-[#2563EB] hover:bg-white transition-colors"
+          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-[#2563EB] hover:bg-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40"
         >
           <RotateCcw size={14} />
           Restart Boot

@@ -74,7 +74,7 @@ export const AiLabApp: React.FC<AiLabAppProps> = ({ onOpenApp }) => {
     return (
       <div className="p-6 sm:p-8 h-full overflow-y-auto os-scroll bg-white/75">
         <ContentErrorState
-          message={error ?? 'AI Lab records could not be retrieved.'}
+          message={error ?? 'AI Lab projects could not be loaded right now.'}
           onRetry={retry}
         />
       </div>
@@ -186,15 +186,8 @@ export const AiLabApp: React.FC<AiLabAppProps> = ({ onOpenApp }) => {
             <>
               {systemProjects.length === 0 ? (
                 <ContentEmptyState
-                  title="Intelligent Systems — Awaiting CMS Records"
-                  description="Production AI architectures, agentic workflows, model evaluation harnesses, and technical monographs assigned to AI Lab will render here once published."
-                  collectionKey="projects"
-                  schemaFields={[
-                    'title',
-                    'kind (project | research)',
-                    'technologies',
-                    'project_documentation',
-                  ]}
+                  title="No intelligent systems published yet"
+                  description="Applied AI architectures, agentic workflows, model evaluation harnesses and technical case studies will appear here once published."
                   actionLabel={query ? 'Clear Search' : undefined}
                   onAction={query ? () => setQuery('') : undefined}
                 />
@@ -222,10 +215,8 @@ export const AiLabApp: React.FC<AiLabAppProps> = ({ onOpenApp }) => {
             <>
               {researchProjects.length === 0 ? (
                 <ContentEmptyState
-                  title="AI Research Notes — Awaiting Published Studies"
-                  description="Applied AI research briefs, hypothesis notes, benchmarks, and evaluation findings (kind: 'research') will display here once synced from the private CMS."
-                  collectionKey="projects"
-                  schemaFields={['kind: research', 'objectives', 'challenges', 'results']}
+                  title="No AI research studies published yet"
+                  description="Applied AI research briefs, hypothesis notes, benchmarks and evaluation findings will appear here once published."
                 />
               ) : (
                 <div className="space-y-4">
@@ -251,10 +242,8 @@ export const AiLabApp: React.FC<AiLabAppProps> = ({ onOpenApp }) => {
             <>
               {aiExperiments.length === 0 ? (
                 <ContentEmptyState
-                  title="AI Experiments — Awaiting Exploratory Studies"
-                  description="Active AI prototypes and exploratory notebooks linked to specialtyId 'spec-ai' will surface here alongside full technical notes."
-                  collectionKey="projects"
-                  schemaFields={['kind: experiment', 'experimentStatus', 'technicalNotes']}
+                  title="No AI experiments published yet"
+                  description="Active AI prototypes and exploratory notebooks will appear here alongside technical notes once shared."
                 />
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

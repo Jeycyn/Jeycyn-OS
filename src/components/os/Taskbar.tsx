@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Bell, Search, SlidersHorizontal, WifiOff } from 'lucide-react';
 import { useContent } from '../../cms/ContentContext';
 import { useSystem } from '../../os/SystemContext';
@@ -15,6 +15,21 @@ interface TaskbarProps {
   onMinimizeAll: () => void;
 }
 
+export function getSearchShortcutLabel(platformHint?: string): '⌘K' | 'Ctrl+K' {
+  const raw =
+    platformHint ??
+    (typeof navigator !== 'undefined'
+      ? (
+          (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData
+            ?.platform ||
+          navigator.platform ||
+          navigator.userAgent ||
+          ''
+        )
+      : '');
+  return /mac|iphone|ipad|ipod/i.test(raw) ? '⌘K' : 'Ctrl+K';
+}
+
 export const Taskbar: React.FC<TaskbarProps> = ({
   windows,
   focusedWindowId,
@@ -24,7 +39,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
   onTaskbarAppClick,
   onMinimizeAll,
 }) => {
-  const { repository, connectionSource } = useContent();
+  const { repository, connectionSource, status: contentStatus } = useContent();
   const {
     openSearch,
     unreadCount,
@@ -39,6 +54,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
 
   const [now, setNow] = useState(() => new Date());
   const [hoveredAppId, setHoveredAppId] = useState<OSAppId | null>(null);
+  const searchShortcutLabel = useMemo(() => getSearchShortcutLabel(), []);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
@@ -70,7 +86,10 @@ export const Taskbar: React.FC<TaskbarProps> = ({
 
   const statusDotClass = !isBrowserOnline
     ? 'bg-rose-500'
-    : connectionSource === 'supabase-error' || backendHealthStatus === 'unreachable'
+    : connectionSource === 'supabase-error' ||
+        backendHealthStatus === 'unreachable' ||
+        backendHealthStatus === 'checking' ||
+        contentStatus === 'loading'
       ? 'bg-amber-500'
       : 'bg-emerald-500';
 
@@ -116,14 +135,17 @@ export const Taskbar: React.FC<TaskbarProps> = ({
               if (startMenuOpen) onToggleStartMenu(false);
               openSearch();
             }}
-            aria-label="Open Global Search"
+            aria-label={`Search JEYCYN OS (${searchShortcutLabel})`}
+            title={`Search (${searchShortcutLabel})`}
             className={`hidden md:flex items-center justify-between gap-5 px-3 w-56 rounded-xl border border-slate-200/85 bg-white/75 hover:bg-white hover:border-slate-300 text-xs text-slate-500 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 ${btnHeightClass}`}
           >
             <span className="flex items-center gap-2">
               <Search size={13} className="text-slate-400" />
               <span>Search JEYCYN OS…</span>
             </span>
-            <span className="font-mono-tabular text-[10px] text-slate-400">⌘K</span>
+            <span className="font-mono-tabular text-[10px] text-slate-400">
+              {searchShortcutLabel}
+            </span>
           </button>
         )}
       </div>
@@ -210,9 +232,9 @@ export const Taskbar: React.FC<TaskbarProps> = ({
           <button
             type="button"
             onClick={() => openSearch()}
-            aria-label="Open Global Search"
-            title="Search (Ctrl+K)"
-            className={`w-9 rounded-xl flex items-center justify-center text-slate-600 hover:text-[#2563EB] hover:bg-white/80 transition-colors ${btnHeightClass}`}
+            aria-label={`Open Search (${searchShortcutLabel})`}
+            title={`Search (${searchShortcutLabel})`}
+            className={`w-9 rounded-xl flex items-center justify-center text-slate-600 hover:text-[#2563EB] hover:bg-white/80 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 ${btnHeightClass}`}
           >
             <Search size={15} />
           </button>
@@ -274,7 +296,7 @@ export const Taskbar: React.FC<TaskbarProps> = ({
           }}
           title="Minimize all windows to show desktop"
           aria-label={`Current time ${timeString}, click to show desktop`}
-          className={`px-2.5 rounded-xl flex flex-col items-end justify-center hover:bg-white/80 transition-colors text-right ${btnHeightClass}`}
+          className={`px-2.5 rounded-xl flex flex-col items-end justify-center hover:bg-white/80 transition-colors text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 ${btnHeightClass}`}
         >
           <span className="font-mono-tabular text-[11px] font-medium text-[#0F172A] leading-none">
             {timeString}
