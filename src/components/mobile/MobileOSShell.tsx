@@ -235,9 +235,9 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
                 className="w-14 h-14 rounded-xl border border-slate-200 text-lg"
               />
               <div className="min-w-0 flex-1">
-                <div className="font-display text-base font-semibold text-[#0F172A] truncate">
+                <h1 className="font-display text-base font-semibold text-[#0F172A] truncate">
                   {profile.fullName}
-                </div>
+                </h1>
                 <div className="text-xs text-slate-600 truncate">
                   {profile.alias} · {profile.headline}
                 </div>

@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test tests/cmsSecurity.test.ts tests/milestone5Backend.test.ts tests/milestone6Integration.test.ts tests/serverHardening.test.ts tests/assistantLogic.test.ts"
+    "test": "tsx --test tests/cmsSecurity.test.ts tests/milestone5Backend.test.ts tests/milestone6Integration.test.ts tests/serverHardening.test.ts tests/assistantLogic.test.ts tests/seoFoundations.test.ts tests/vercelApi.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",

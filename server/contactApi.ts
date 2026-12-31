@@ -841,6 +841,165 @@ export function computeHeuristicSpamScore(params: {
   return Math.min(100, score);
 }
 
+export type ContactPrecheckResult =
+  | {
+      ok: true;
+      ipHash: string;
+      emailHash: string;
+      compositeEmailKey: string;
+      payloadHash: string;
+      idempotencyKey: string;
+    }
+  | {
+      ok: false;
+      response: ContactSubmissionResponse;
+    };
+
+/**
+ * Shared validation, honeypot, submission velocity, heuristic spam check, and
+ * deterministic payload/idempotency fingerprinting used before allocating
+ * distributed rate-limit slots or idempotency locks.
+ */
+export function inspectContactSubmission(
+  body: unknown,
+  ip: string,
+  nowMs = Date.now()
+): ContactPrecheckResult {
+  const ipHash = hashClientIp(ip);
+  const parsed = contactEnquirySubmissionSchema.safeParse(normalizeContactRequestBody(body));
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of parsed.error.issues) {
+      const key = String(issue.path[0] ?? 'form');
+      if (!fieldErrors[key]) fieldErrors[key] = issue.message;
+    }
+    return {
+      ok: false,
+      response: {
+        httpStatus: 400,
+        body: {
+          ok: false,
+          code: 'VALIDATION_ERROR',
+          message: 'Please correct the highlighted enquiry fields.',
+          error: 'Please correct the highlighted enquiry fields.',
+          persisted: false,
+          emailDispatched: false,
+          emailStatus: 'not_configured',
+          fieldErrors,
+        },
+      },
+    };
+  }
+
+  const data = parsed.data;
+  if (data.website && data.website.trim().length > 0) {
+    return {
+      ok: false,
+      response: {
+        httpStatus: 400,
+        body: {
+          ok: false,
+          code: 'SPAM_REJECTED',
+          message: 'Automated spam filter rejected this submission.',
+          error: 'Automated spam filter rejected this submission.',
+          persisted: false,
+          emailDispatched: false,
+          emailStatus: 'not_configured',
+        },
+      },
+    };
+  }
+
+  if (typeof data.formLoadedAtMs === 'number') {
+    const elapsedMs = nowMs - data.formLoadedAtMs;
+    if (elapsedMs < -60_000) {
+      return {
+        ok: false,
+        response: {
+          httpStatus: 400,
+          body: {
+            ok: false,
+            code: 'SPAM_REJECTED',
+            message: 'Invalid submission timestamp. Please refresh and try again.',
+            error: 'Invalid submission timestamp. Please refresh and try again.',
+            persisted: false,
+            emailDispatched: false,
+            emailStatus: 'not_configured',
+          },
+        },
+      };
+    }
+    if (elapsedMs < 1200) {
+      return {
+        ok: false,
+        response: {
+          httpStatus: 400,
+          body: {
+            ok: false,
+            code: 'SPAM_REJECTED',
+            message: 'Submission arrived too quickly. Please review your message and try again.',
+            error: 'Submission arrived too quickly. Please review your message and try again.',
+            persisted: false,
+            emailDispatched: false,
+            emailStatus: 'not_configured',
+          },
+        },
+      };
+    }
+  }
+
+  const spamScore = computeHeuristicSpamScore({
+    message: data.message,
+    senderName: data.senderName,
+  });
+  if (spamScore >= 80) {
+    return {
+      ok: false,
+      response: {
+        httpStatus: 400,
+        body: {
+          ok: false,
+          code: 'SPAM_REJECTED',
+          message: 'Message flagged by spam protection rules.',
+          error: 'Message flagged by spam protection rules.',
+          persisted: false,
+          emailDispatched: false,
+          emailStatus: 'not_configured',
+        },
+      },
+    };
+  }
+
+  const emailHash = hashNormalizedEmail(data.senderEmail);
+  const compositeEmailKey = `${ipHash}::${emailHash}`;
+  const payloadHash = crypto
+    .createHash('sha256')
+    .update(
+      JSON.stringify({
+        ipHash,
+        senderName: data.senderName.trim(),
+        emailHash,
+        topic: sanitizeHeaderText(data.topic, 100),
+        message: data.message.trim(),
+      })
+    )
+    .digest('hex')
+    .slice(0, 32);
+
+  const idempotencyKey = data.idempotencyKey
+    ? `key:${crypto.createHash('sha256').update(data.idempotencyKey).digest('hex').slice(0, 32)}`
+    : `fp:${payloadHash}`;
+
+  return {
+    ok: true,
+    ipHash,
+    emailHash,
+    compositeEmailKey,
+    payloadHash,
+    idempotencyKey,
+  };
+}
+
 export async function handleContactEnquirySubmission(params: {
   body: unknown;
   ip: string;

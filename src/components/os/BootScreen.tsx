@@ -73,14 +73,14 @@ export const BootScreen: React.FC<BootScreenProps> = ({ onComplete }) => {
           <JeycynOSMark size={32} className="text-[#0F172A]" />
         </motion.div>
 
-        <motion.h1
+        <motion.p
           initial={prefersReducedMotion ? false : { opacity: 0, y: 5 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
           className="font-display text-2xl sm:text-3xl font-semibold tracking-[0.14em] text-[#0F172A]"
         >
           JEYCYN OS
-        </motion.h1>
+        </motion.p>
 
         <motion.p
           initial={prefersReducedMotion ? false : { opacity: 0 }}

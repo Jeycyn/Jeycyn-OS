@@ -31,6 +31,7 @@ import { getStoryItemsFromRepository, StoryItem } from './os/storyItems';
 import { SystemProvider, useSystem } from './os/SystemContext';
 import { DesktopFolderItem, DesktopItem, DesktopShortcutItem, OSAppId } from './os/types';
 import { WindowManagerProvider, useWindowManager } from './os/WindowManagerContext';
+import { CANONICAL_SITE_ORIGIN, SITE_METADATA, buildCanonicalUrl } from './config/site';
 
 const AdminPortal = lazy(() => import('./components/admin/AdminPortal'));
 
@@ -681,6 +682,32 @@ export default function App() {
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const adminRoute = isAdminPath(pathname);
+    document.title = adminRoute ? SITE_METADATA.adminTitle : SITE_METADATA.title;
+
+    let robotsMeta = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
+    if (!robotsMeta) {
+      robotsMeta = document.createElement('meta');
+      robotsMeta.name = 'robots';
+      document.head.appendChild(robotsMeta);
+    }
+    robotsMeta.content = adminRoute ? 'noindex, nofollow, noarchive' : 'index, follow';
+
+    const existingCanonical = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+    if (adminRoute) {
+      existingCanonical?.remove();
+    } else if (pathname === '/') {
+      const canonical = existingCanonical ?? document.createElement('link');
+      canonical.rel = 'canonical';
+      canonical.href = buildCanonicalUrl('/', CANONICAL_SITE_ORIGIN);
+      if (!existingCanonical) {
+        document.head.appendChild(canonical);
+      }
+    }
+  }, [pathname]);
 
   const navigateToOS = useCallback(() => {
     if (typeof window !== 'undefined') {

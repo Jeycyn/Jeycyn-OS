@@ -20,6 +20,7 @@ import {
   SlidingWindowRateLimiter,
   verifyOwnerBearerToken,
 } from './server/contactApi.ts';
+import { CANONICAL_SITE_ORIGIN, SITE_METADATA } from './src/config/site.ts';
 
 const PORT = parseIntEnv(process.env.PORT, 3000, { min: 1, max: 65535 });
 const TRUST_PROXY_HOPS = parseIntEnv(process.env.TRUST_PROXY_HOPS, 1, { min: 0, max: 10 });
@@ -101,6 +102,34 @@ function structuredServerLog(
   }
 }
 
+function isAdminPath(pathname: string): boolean {
+  return pathname === '/admin' || pathname.startsWith('/admin/');
+}
+
+function applySeoHtml(
+  rawHtml: string,
+  options: { isAdmin: boolean; siteOrigin: string }
+): string {
+  const effectiveOrigin = options.siteOrigin || CANONICAL_SITE_ORIGIN;
+  let html = rawHtml
+    .split('__SITE_ORIGIN__')
+    .join(effectiveOrigin)
+    .split(CANONICAL_SITE_ORIGIN)
+    .join(effectiveOrigin);
+
+  if (options.isAdmin) {
+    html = html
+      .replace(/<title>[\s\S]*?<\/title>/i, `<title>${SITE_METADATA.adminTitle}</title>`)
+      .replace(
+        /<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i,
+        '<meta name="robots" content="noindex, nofollow, noarchive" />'
+      )
+      .replace(/\s*<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>\s*/i, '\n    ');
+  }
+
+  return html;
+}
+
 async function startServer() {
   const app = express();
   // Hide framework fingerprint.
@@ -120,6 +149,10 @@ async function startServer() {
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+
+    if (isAdminPath(req.path) || req.path.startsWith('/api/')) {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    }
 
     if (IS_PRODUCTION) {
       // Production-only: the Vite dev server needs inline scripts for hot reload.
@@ -287,6 +320,39 @@ async function startServer() {
 
   const httpServer = http.createServer(app);
 
+  const staticRoot = IS_PRODUCTION
+    ? path.resolve(process.cwd(), 'dist')
+    : path.resolve(process.cwd(), 'public');
+
+  const serveExplicitTextAsset = (
+    routePath: string,
+    fileName: string,
+    contentType: string
+  ) => {
+    app.get(routePath, (_req, res) => {
+      const target = path.join(staticRoot, fileName);
+      if (!fs.existsSync(target)) {
+        res.status(404).type('text/plain; charset=utf-8').send('Not Found');
+        return;
+      }
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+      res.sendFile(target);
+    });
+  };
+
+  serveExplicitTextAsset('/robots.txt', 'robots.txt', 'text/plain; charset=utf-8');
+  serveExplicitTextAsset('/sitemap.xml', 'sitemap.xml', 'application/xml; charset=utf-8');
+  serveExplicitTextAsset(
+    '/site.webmanifest',
+    'site.webmanifest',
+    'application/manifest+json; charset=utf-8'
+  );
+
+  app.get('/index.html', (_req, res) => {
+    res.redirect(301, '/');
+  });
+
   if (!IS_PRODUCTION) {
     // Dynamically import Vite only in development so production startup stays lean.
     const { createServer: createViteServer } = await import('vite');
@@ -309,24 +375,57 @@ async function startServer() {
       })
     );
     app.use(express.static(distDir, { index: false }));
-    app.get('*', (req, res) => {
+
+    const sendAppShell = (
+      req: express.Request,
+      res: express.Response,
+      options: { isAdmin: boolean }
+    ) => {
       const indexFile = path.join(distDir, 'index.html');
-      if (fs.existsSync(indexFile)) {
-        const siteOrigin = resolveSiteOrigin({
+      if (!fs.existsSync(indexFile)) {
+        res.status(503).send('Production build missing. Run npm run build first.');
+        return;
+      }
+      const siteOrigin =
+        resolveSiteOrigin({
           appUrl: process.env.APP_URL,
           isProduction: IS_PRODUCTION,
           protocol: req.protocol,
           host: req.get('host'),
-        });
-        const html = fs
-          .readFileSync(indexFile, 'utf8')
-          .split('__SITE_ORIGIN__')
-          .join(siteOrigin);
-        res.setHeader('Cache-Control', 'no-cache');
-        res.type('html').send(html);
-      } else {
-        res.status(503).send('Production build missing. Run npm run build first.');
+        }) || CANONICAL_SITE_ORIGIN;
+      const html = applySeoHtml(fs.readFileSync(indexFile, 'utf8'), {
+        isAdmin: options.isAdmin,
+        siteOrigin,
+      });
+      res.setHeader('Cache-Control', options.isAdmin ? 'no-store' : 'no-cache');
+      if (options.isAdmin) {
+        res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
       }
+      res.status(200).type('html').send(html);
+    };
+
+    app.get('/', (req, res) => {
+      sendAppShell(req, res, { isAdmin: false });
+    });
+
+    app.get(['/admin', '/admin/*'], (req, res) => {
+      sendAppShell(req, res, { isAdmin: true });
+    });
+
+    app.use((req, res) => {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      res.setHeader('Cache-Control', 'no-cache');
+      const isReadableMethod = req.method === 'GET' || req.method === 'HEAD';
+      const hasFileExtension = Boolean(path.extname(req.path));
+      const wantsHtml = req.accepts(['html', 'text', 'json']) === 'html';
+      const notFoundFile = path.join(distDir, '404.html');
+
+      if (isReadableMethod && !hasFileExtension && wantsHtml && fs.existsSync(notFoundFile)) {
+        res.status(404).type('html').sendFile(notFoundFile);
+        return;
+      }
+
+      res.status(404).type('text/plain; charset=utf-8').send('Not Found');
     });
   }
 

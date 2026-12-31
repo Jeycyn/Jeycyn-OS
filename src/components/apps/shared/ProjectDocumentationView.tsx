@@ -161,9 +161,9 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
               )}
             </div>
 
-            <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#0F172A]">
+            <h2 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#0F172A]">
               {project.title}
-            </h1>
+            </h2>
 
             {technologies.length > 0 && (
               <div className="text-xs text-slate-500 pt-1">
@@ -220,9 +220,9 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
 
                 {showFullOverview && (
                   <section className="space-y-2.5">
-                    <h2 className="font-display text-base font-semibold text-[#0F172A]">
+                    <h3 className="font-display text-base font-semibold text-[#0F172A]">
                       About this project
-                    </h2>
+                    </h3>
                     <p className="text-[15px] leading-relaxed text-slate-700 max-w-[68ch] whitespace-pre-line">
                       {overviewText}
                     </p>
@@ -231,9 +231,9 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
 
                 {showFullProblem && (
                   <section className="space-y-2.5">
-                    <h2 className="font-display text-base font-semibold text-[#0F172A]">
+                    <h3 className="font-display text-base font-semibold text-[#0F172A]">
                       The problem
-                    </h2>
+                    </h3>
                     <p className="text-[15px] leading-relaxed text-slate-700 max-w-[68ch] whitespace-pre-line">
                       {problemText}
                     </p>
@@ -245,9 +245,9 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
 
           {objectives.length > 0 && (
             <section className="space-y-2.5">
-              <h2 className="font-display text-base font-semibold text-[#0F172A]">
+              <h3 className="font-display text-base font-semibold text-[#0F172A]">
                 Objectives
-              </h2>
+              </h3>
               <ul className="space-y-2 text-sm text-slate-700 list-disc pl-5 max-w-[65ch]">
                 {objectives.map((item, idx) => (
                   <li key={idx} className="leading-relaxed">
@@ -260,9 +260,9 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
 
           {architectureText && (
             <section className="space-y-2.5">
-              <h2 className="font-display text-base font-semibold text-[#0F172A]">
+              <h3 className="font-display text-base font-semibold text-[#0F172A]">
                 How it's built
-              </h2>
+              </h3>
               <div className="p-5 rounded-xl border border-slate-200/90 bg-[#F8FAFC] text-sm leading-relaxed text-slate-700 whitespace-pre-line">
                 {architectureText}
               </div>
@@ -271,9 +271,9 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
 
           {implementationText && (
             <section className="space-y-2.5">
-              <h2 className="font-display text-base font-semibold text-[#0F172A]">
+              <h3 className="font-display text-base font-semibold text-[#0F172A]">
                 How I built it
-              </h2>
+              </h3>
               <p className="text-[15px] leading-relaxed text-slate-700 max-w-[68ch] whitespace-pre-line">
                 {implementationText}
               </p>
@@ -282,9 +282,9 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
 
           {hardwareComponents.length > 0 && (
             <section className="space-y-3">
-              <h2 className="font-display text-base font-semibold text-[#0F172A]">
+              <h3 className="font-display text-base font-semibold text-[#0F172A]">
                 Hardware Components
-              </h2>
+              </h3>
               <div className="border border-slate-200/90 rounded-xl overflow-hidden bg-white">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
@@ -316,9 +316,9 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
 
           {codeHighlights.length > 0 && (
             <section className="space-y-3">
-              <h2 className="font-display text-base font-semibold text-[#0F172A]">
+              <h3 className="font-display text-base font-semibold text-[#0F172A]">
                 Code Highlights
-              </h2>
+              </h3>
               <div className="space-y-4">
                 {codeHighlights.map((highlight) => (
                   <div
@@ -365,9 +365,9 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
 
           {challengesText && (
             <section className="space-y-2.5">
-              <h2 className="font-display text-base font-semibold text-[#0F172A]">
+              <h3 className="font-display text-base font-semibold text-[#0F172A]">
                 Challenges along the way
-              </h2>
+              </h3>
               <p className="text-[15px] leading-relaxed text-slate-700 max-w-[68ch] whitespace-pre-line">
                 {challengesText}
               </p>
@@ -376,9 +376,9 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
 
           {resultsText && (
             <section className="space-y-2.5">
-              <h2 className="font-display text-base font-semibold text-[#0F172A]">
+              <h3 className="font-display text-base font-semibold text-[#0F172A]">
                 The result
-              </h2>
+              </h3>
               <p className="text-[15px] leading-relaxed text-slate-700 max-w-[68ch] whitespace-pre-line">
                 {resultsText}
               </p>
@@ -387,9 +387,9 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
 
           {lessonsText && (
             <section className="space-y-2.5">
-              <h2 className="font-display text-base font-semibold text-[#0F172A]">
+              <h3 className="font-display text-base font-semibold text-[#0F172A]">
                 What I learned
-              </h2>
+              </h3>
               <p className="text-[15px] leading-relaxed text-slate-700 max-w-[68ch] whitespace-pre-line">
                 {lessonsText}
               </p>
@@ -398,9 +398,9 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
 
           {diagrams.length > 0 && (
             <section className="space-y-3">
-              <h2 className="font-display text-base font-semibold text-[#0F172A]">
+              <h3 className="font-display text-base font-semibold text-[#0F172A]">
                 Architecture Diagrams
-              </h2>
+              </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {diagrams.map((diagram) => {
                   const diagramSrc = sanitizeMediaSrc(diagram.url);
@@ -433,9 +433,9 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
 
           {customSections.map((sec) => (
             <section key={sec.id} className="space-y-2.5">
-              <h2 className="font-display text-base font-semibold text-[#0F172A]">
+              <h3 className="font-display text-base font-semibold text-[#0F172A]">
                 {sec.heading}
-              </h2>
+              </h3>
               <p className="text-[15px] leading-relaxed text-slate-700 max-w-[68ch] whitespace-pre-line">
                 {sec.bodyMarkdown}
               </p>
@@ -444,18 +444,18 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
 
           {galleryAssets.length > 0 && (
             <section className="space-y-3">
-              <h2 className="font-display text-base font-semibold text-[#0F172A]">
+              <h3 className="font-display text-base font-semibold text-[#0F172A]">
                 Visual Documentation
-              </h2>
+              </h3>
               <MediaGallery assets={galleryAssets} columns={2} />
             </section>
           )}
 
           {references.length > 0 && (
             <section className="space-y-2.5">
-              <h2 className="font-display text-base font-semibold text-[#0F172A]">
+              <h3 className="font-display text-base font-semibold text-[#0F172A]">
                 References &amp; External Material
-              </h2>
+              </h3>
               <ul className="space-y-1.5 text-xs">
                 {references.map((ref) => {
                   const refHref = sanitizeHttpUrl(ref.url);
@@ -494,9 +494,9 @@ export const ProjectDocumentationView: React.FC<ProjectDocumentationViewProps> =
               className="pt-6 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
             >
               <div className="space-y-1">
-                <h2 className="font-display text-sm font-semibold text-[#0F172A]">
+                <h3 className="font-display text-sm font-semibold text-[#0F172A]">
                   Have a similar project in mind?
-                </h2>
+                </h3>
                 <p className="text-xs text-slate-600">
                   Reach out through Contact to discuss scope, architecture or collaboration.
                 </p>

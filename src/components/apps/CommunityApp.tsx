@@ -131,13 +131,13 @@ export const CommunityApp: React.FC = () => {
                 </span>
               </div>
 
-              <h1 className="font-display text-2xl font-semibold text-[#0F172A] tracking-tight">
+              <h2 className="font-display text-2xl font-semibold text-[#0F172A] tracking-tight">
                 {selectedActivity.title}
-              </h1>
+              </h2>
             </header>
 
             <section className="space-y-2">
-              <h2 className="text-sm font-semibold text-[#0F172A]">Overview</h2>
+              <h3 className="text-sm font-semibold text-[#0F172A]">Overview</h3>
               <p className="text-[15px] leading-relaxed text-slate-700 whitespace-pre-line">
                 {selectedActivity.summary}
               </p>
@@ -145,7 +145,7 @@ export const CommunityApp: React.FC = () => {
 
             {selectedActivity.impactNotes && (
               <section className="space-y-2">
-                <h2 className="text-sm font-semibold text-[#0F172A]">Impact Documentation</h2>
+                <h3 className="text-sm font-semibold text-[#0F172A]">Impact Documentation</h3>
                 <div className="p-5 rounded-xl border border-slate-200/90 bg-[#F8FAFC] text-sm leading-relaxed text-slate-700 whitespace-pre-line">
                   {selectedActivity.impactNotes}
                 </div>
@@ -154,14 +154,14 @@ export const CommunityApp: React.FC = () => {
 
             {selectedActivity.participantsOrReach && (
               <section className="space-y-1.5">
-                <h2 className="text-sm font-semibold text-[#0F172A]">Scope &amp; Reach</h2>
+                <h3 className="text-sm font-semibold text-[#0F172A]">Scope &amp; Reach</h3>
                 <p className="text-sm text-slate-600">{selectedActivity.participantsOrReach}</p>
               </section>
             )}
 
             {media.length > 0 && (
               <section className="space-y-3">
-                <h2 className="text-sm font-semibold text-[#0F172A]">Documentation Media</h2>
+                <h3 className="text-sm font-semibold text-[#0F172A]">Documentation Media</h3>
                 <MediaGallery assets={media} columns={2} />
               </section>
             )}
