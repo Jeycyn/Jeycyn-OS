@@ -11,6 +11,7 @@ import { AvatarImage } from '../shared/AvatarImage';
 interface LivingDesktopCenterProps {
   preferences: OSPreferences;
   onOpenApp: (id: OSAppId) => void;
+  tabletWidgetDock?: React.ReactNode;
 }
 
 interface ProjectSlide {
@@ -142,6 +143,7 @@ const ProjectCardFace: React.FC<ProjectCardFaceProps> = ({
 export const LivingDesktopCenter: React.FC<LivingDesktopCenterProps> = ({
   preferences,
   onOpenApp,
+  tabletWidgetDock,
 }) => {
   const { repository } = useContent();
   const { openWithIntent } = useSystem();
@@ -244,13 +246,13 @@ export const LivingDesktopCenter: React.FC<LivingDesktopCenterProps> = ({
   const ghostOffsets = [-1, 1].filter((o) => !occupiedOffsets.has(o));
 
   return (
-    <div className="relative z-[3] w-full h-full min-w-0 flex flex-col items-center justify-center gap-[clamp(1.25rem,3vh,2.5rem)] pointer-events-none px-[clamp(0.25rem,1.5vw,1rem)]">
+    <div className="@container relative z-[3] w-full h-full min-w-0 min-h-0 flex flex-col items-center md:max-lg:justify-start lg:justify-center gap-[clamp(1.25rem,3vh,2.5rem)] md:max-lg:gap-[clamp(1rem,2.2vh,1.75rem)] md:max-lg:pt-[clamp(1rem,3vh,2.25rem)] md:max-lg:pb-[88px] md:max-lg:overflow-y-auto md:max-lg:overflow-x-clip md:max-lg:os-scroll md:max-lg:pointer-events-auto lg:pointer-events-none px-[clamp(0.25rem,1.5vw,1rem)]">
       {/* A. Upper-Center Open-Canvas Profile Header (no card box) */}
       <motion.div
         initial={reducedMotion ? false : { opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reducedMotion ? 0 : 0.36, ease: [0.16, 1, 0.3, 1] }}
-        className="pointer-events-auto flex flex-col items-center gap-[clamp(0.75rem,1.6vh,1rem)] w-full max-w-2xl"
+        className="pointer-events-auto shrink-0 flex flex-col items-center gap-[clamp(0.75rem,1.6vh,1rem)] w-full max-w-2xl"
       >
         <button
           type="button"
@@ -341,7 +343,7 @@ export const LivingDesktopCenter: React.FC<LivingDesktopCenterProps> = ({
         aria-label="Projects Gallery"
         tabIndex={0}
         onKeyDown={handleGalleryKeyDown}
-        className="relative w-full max-w-4xl mx-auto overflow-x-clip flex flex-col items-center gap-[clamp(1.5rem,3.5vh,2.25rem)] focus:outline-none pointer-events-none"
+        className="relative w-full max-w-4xl mx-auto overflow-x-clip flex flex-col items-center gap-[clamp(1.5rem,3.5vh,2.25rem)] md:max-lg:gap-[clamp(1.1rem,2.5vh,1.75rem)] shrink-0 focus:outline-none pointer-events-none"
       >
         <div
           className="relative w-full flex items-center justify-center"
@@ -489,6 +491,12 @@ export const LivingDesktopCenter: React.FC<LivingDesktopCenterProps> = ({
           </div>
         )}
       </section>
+
+      {tabletWidgetDock && (
+        <div className="w-full flex justify-center shrink-0 pt-1">
+          {tabletWidgetDock}
+        </div>
+      )}
     </div>
   );
 };

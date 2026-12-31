@@ -37,6 +37,7 @@ interface AppWindowContentProps {
   onResetDesktopLayout?: () => void;
   onResetAllPreferences?: () => void;
   onReplayBoot: () => void;
+  isMobile?: boolean;
 }
 
 export const AppWindowContent: React.FC<AppWindowContentProps> = ({
@@ -49,6 +50,7 @@ export const AppWindowContent: React.FC<AppWindowContentProps> = ({
   onResetDesktopLayout,
   onResetAllPreferences,
   onReplayBoot,
+  isMobile = false,
 }) => {
   const { repository } = useContent();
   const appTitle =
@@ -57,7 +59,7 @@ export const AppWindowContent: React.FC<AppWindowContentProps> = ({
   const renderApp = () => {
     switch (appId) {
       case 'profile':
-        return <ProfileApp onOpenApp={onOpenApp} />;
+        return <ProfileApp onOpenApp={onOpenApp} isMobile={isMobile} />;
       case 'software-lab':
         return <SoftwareLabApp onOpenApp={onOpenApp} />;
       case 'cloud-studio':

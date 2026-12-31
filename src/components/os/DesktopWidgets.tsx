@@ -5,12 +5,15 @@ import { ClientReviewsWidget } from './ClientReviewsWidget';
 import { EventsAchievementsWidget } from './EventsAchievementsWidget';
 import { ContactLinksWidget } from './ContactLinksWidget';
 
+export type DesktopWidgetsVariant = 'rail' | 'tablet-dock';
+
 interface DesktopWidgetsProps {
   preferences: OSPreferences;
   onOpenApp: (id: OSAppId) => void;
   onOpenSettings: () => void;
   onViewStory?: (story: StoryItem, origin: HTMLElement | null) => void;
   eventsHighlighted?: boolean;
+  variant?: DesktopWidgetsVariant;
 }
 
 export const DesktopWidgets: React.FC<DesktopWidgetsProps> = ({
@@ -19,13 +22,13 @@ export const DesktopWidgets: React.FC<DesktopWidgetsProps> = ({
   onOpenSettings,
   onViewStory,
   eventsHighlighted = false,
+  variant = 'rail',
 }) => {
   const { widgets, elevatedGlassSurfaces, taskbarPosition } = preferences;
+  const showReviews = widgets.clockDate;
   const showEventsAchievements = Boolean(onViewStory) && widgets.eventsAchievements;
-  const anyVisible =
-    widgets.clockDate ||
-    showEventsAchievements ||
-    widgets.quickLauncher;
+  const showContactLinks = widgets.quickLauncher;
+  const anyVisible = showReviews || showEventsAchievements || showContactLinks;
 
   if (!anyVisible) return null;
 
@@ -35,9 +38,70 @@ export const DesktopWidgets: React.FC<DesktopWidgetsProps> = ({
 
   const taskbarHeight = preferences.taskbarCompact ? 48 : 56;
 
+  if (variant === 'tablet-dock') {
+    const hasLeftColumn = showReviews || showContactLinks;
+    const hasRightColumn = showEventsAchievements && Boolean(onViewStory);
+    const twoColumns = hasLeftColumn && hasRightColumn;
+
+    return (
+      <aside
+        aria-label="Desktop Widgets"
+        data-widget-layout="tablet-dock"
+        onClick={(e) => e.stopPropagation()}
+        className={`os-density-widgets pointer-events-auto w-full ${
+          twoColumns
+            ? 'max-w-[680px] grid grid-cols-1 @min-[520px]:grid-cols-2 items-start gap-3'
+            : hasRightColumn
+              ? 'max-w-[380px] grid grid-cols-1 gap-3'
+              : showReviews && showContactLinks
+                ? 'max-w-[680px] grid grid-cols-1 @min-[520px]:grid-cols-2 items-start gap-3'
+                : 'max-w-[340px] grid grid-cols-1 gap-3'
+        }`}
+      >
+        {hasLeftColumn && (
+          <div
+            className={
+              twoColumns
+                ? 'flex flex-col gap-3 min-w-0'
+                : 'contents'
+            }
+          >
+            {/* Client Reviews Widget (reuses existing widgets.clockDate visibility key for compatibility) */}
+            {widgets.clockDate && (
+              <ClientReviewsWidget
+                surfaceClass={surfaceClass}
+                onOpenSettings={onOpenSettings}
+              />
+            )}
+
+            {/* Contact & Social Links Widget (CMS-managed icons & links) */}
+            {showContactLinks && (
+              <ContactLinksWidget
+                surfaceClass={surfaceClass}
+                onOpenContact={() => onOpenApp('contact')}
+              />
+            )}
+          </div>
+        )}
+
+        {/* Events & Achievements Centre (separate from Projects Gallery) */}
+        {hasRightColumn && onViewStory && (
+          <div className="min-w-0">
+            <EventsAchievementsWidget
+              surfaceClass={surfaceClass}
+              onViewStory={onViewStory}
+              highlighted={eventsHighlighted}
+            />
+          </div>
+        )}
+      </aside>
+    );
+  }
+
   return (
     <aside
       aria-label="Desktop Widgets"
+      data-widget-layout="rail"
       onClick={(e) => e.stopPropagation()}
       style={{
         top: taskbarPosition === 'top' ? taskbarHeight + 16 : 24,
@@ -63,7 +127,7 @@ export const DesktopWidgets: React.FC<DesktopWidgetsProps> = ({
       )}
 
       {/* Contact & Social Links Widget (CMS-managed icons & links) */}
-      {widgets.quickLauncher && (
+      {showContactLinks && (
         <ContactLinksWidget
           surfaceClass={surfaceClass}
           onOpenContact={() => onOpenApp('contact')}

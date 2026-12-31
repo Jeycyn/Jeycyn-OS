@@ -97,6 +97,11 @@ function JeycynEnvironment() {
   const [isMobileViewport, setIsMobileViewport] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
   );
+  const [isTabletDesktopViewport, setIsTabletDesktopViewport] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.innerWidth >= 768 && window.innerWidth < 1024
+      : false
+  );
 
   const [selectedItemId, setSelectedItemId] = useState<string | null>('shortcut-projects');
   const [startMenuOpen, setStartMenuOpen] = useState(false);
@@ -125,7 +130,9 @@ function JeycynEnvironment() {
 
   useEffect(() => {
     const handleResize = () => {
-      setIsMobileViewport(window.innerWidth < 768);
+      const width = window.innerWidth;
+      setIsMobileViewport(width < 768);
+      setIsTabletDesktopViewport(width >= 768 && width < 1024);
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
@@ -509,17 +516,32 @@ function JeycynEnvironment() {
               <LivingDesktopCenter
                 preferences={preferences}
                 onOpenApp={handleOpenApp}
+                tabletWidgetDock={
+                  isTabletDesktopViewport ? (
+                    <DesktopWidgets
+                      variant="tablet-dock"
+                      preferences={preferences}
+                      onOpenApp={handleOpenApp}
+                      onOpenSettings={() => openSettingsTab('desktop')}
+                      onViewStory={handleViewStory}
+                      eventsHighlighted={eventsHighlighted}
+                    />
+                  ) : undefined
+                }
               />
             </div>
 
-            {/* Non-obstructing Configurable Desktop Widgets */}
-            <DesktopWidgets
-              preferences={preferences}
-              onOpenApp={handleOpenApp}
-              onOpenSettings={() => openSettingsTab('desktop')}
-              onViewStory={handleViewStory}
-              eventsHighlighted={eventsHighlighted}
-            />
+            {/* Non-obstructing Configurable Desktop Widgets (single mounted instance across breakpoints) */}
+            {!isTabletDesktopViewport && (
+              <DesktopWidgets
+                variant="rail"
+                preferences={preferences}
+                onOpenApp={handleOpenApp}
+                onOpenSettings={() => openSettingsTab('desktop')}
+                onViewStory={handleViewStory}
+                eventsHighlighted={eventsHighlighted}
+              />
+            )}
 
             {/* Open Folder Modal */}
             <AnimatePresence>

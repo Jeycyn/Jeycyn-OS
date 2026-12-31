@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   Award,
@@ -24,6 +24,12 @@ import { useSystem } from '../../os/SystemContext';
 import { OSAppId } from '../../os/types';
 import { AppIconGlyph } from '../os/AppIconGlyph';
 import {
+  ClientReviewsModal,
+  ReviewStars,
+  formatReviewAttributionMeta,
+  handleNavigateToReview,
+} from '../os/ClientReviewsWidget';
+import {
   isSafeHttpUrl,
   sanitizeChannelHref,
   sanitizeHttpUrl,
@@ -48,6 +54,7 @@ type ProfileSectionId =
 
 interface ProfileAppProps {
   onOpenApp: (id: OSAppId) => void;
+  isMobile?: boolean;
 }
 
 const PROFILE_SECTIONS: Array<{
@@ -109,10 +116,28 @@ function getSpecialtyIcon(appId: OSAppId): React.FC<{ size?: number; className?:
   }
 }
 
-export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
+export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp, isMobile = false }) => {
   const { repository, status, error, retry } = useContent();
   const { getIntentForApp, clearIntentForApp, openWithIntent } = useSystem();
   const [section, setSection] = useState<ProfileSectionId>('overview');
+  const [reviewsModalOpen, setReviewsModalOpen] = useState(false);
+  const reviewsTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  const approvedReviews = useMemo(
+    () => (isMobile ? repository.getReviews() : []),
+    [isMobile, repository]
+  );
+  const featuredReview = useMemo(
+    () => (isMobile ? repository.getFeaturedReview() : undefined),
+    [isMobile, repository]
+  );
+
+  const closeReviewsModal = () => {
+    setReviewsModalOpen(false);
+    window.setTimeout(() => {
+      reviewsTriggerRef.current?.focus();
+    }, 0);
+  };
 
   const pendingIntent = getIntentForApp('profile');
   useEffect(() => {
@@ -431,6 +456,95 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
                   </div>
                 </div>
               )}
+
+              {/* Client Reviews (Mobile OS Profile tab — reuses existing repository & modal) */}
+              {isMobile && (() => {
+                const reviewMeta = featuredReview
+                  ? formatReviewAttributionMeta(featuredReview)
+                  : '';
+
+                return (
+                  <section
+                    aria-labelledby="profile-client-reviews-heading"
+                    className="border-t border-slate-200/80 pt-6 mt-8 space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <h3
+                        id="profile-client-reviews-heading"
+                        className="text-sm font-semibold text-[#0F172A]"
+                      >
+                        Client Reviews
+                      </h3>
+                      {approvedReviews.length > 1 && (
+                        <button
+                          ref={reviewsTriggerRef}
+                          type="button"
+                          onClick={() => setReviewsModalOpen(true)}
+                          className="min-h-[44px] px-2 -mr-2 inline-flex items-center rounded-lg text-xs font-medium text-[#2563EB] hover:text-[#1D4ED8] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/45"
+                        >
+                          View all reviews ({approvedReviews.length})
+                        </button>
+                      )}
+                    </div>
+
+                    {!featuredReview ? (
+                      <div className="rounded-xl border border-dashed border-slate-300/85 bg-white/75 px-4 py-4 space-y-1.5">
+                        <p className="text-xs font-medium text-[#0F172A]">
+                          No client reviews published yet
+                        </p>
+                        <p className="text-xs text-slate-500 leading-relaxed">
+                          Approved client feedback will appear here once published.
+                        </p>
+                        <a
+                          href="/review"
+                          onClick={(e) => handleNavigateToReview(e)}
+                          className="inline-flex items-center min-h-[44px] text-xs font-semibold text-[#2563EB] hover:text-[#1D4ED8] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/45 rounded"
+                        >
+                          Leave a review
+                        </a>
+                      </div>
+                    ) : (
+                      <article className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-2.5">
+                        {typeof featuredReview.rating === 'number' &&
+                          featuredReview.rating >= 1 &&
+                          featuredReview.rating <= 5 && (
+                            <div>
+                              <ReviewStars rating={featuredReview.rating} size={13} />
+                            </div>
+                          )}
+
+                        <blockquote className="text-sm text-slate-700 leading-relaxed line-clamp-4">
+                          “{featuredReview.reviewText}”
+                        </blockquote>
+
+                        <div className="pt-1 flex items-end justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="text-sm font-semibold text-[#0F172A] truncate">
+                              {featuredReview.clientName}
+                            </div>
+                            {reviewMeta && (
+                              <div className="text-xs text-slate-500 truncate mt-0.5">
+                                {reviewMeta}
+                              </div>
+                            )}
+                          </div>
+
+                          {approvedReviews.length === 1 && (
+                            <button
+                              ref={reviewsTriggerRef}
+                              type="button"
+                              onClick={() => setReviewsModalOpen(true)}
+                              className="min-h-[44px] px-2 -mr-2 inline-flex items-center rounded-lg text-xs font-medium text-[#2563EB] hover:text-[#1D4ED8] hover:underline whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/45"
+                            >
+                              View review
+                            </button>
+                          )}
+                        </div>
+                      </article>
+                    )}
+                  </section>
+                );
+              })()}
             </div>
           );
         })()}
@@ -719,6 +833,15 @@ export const ProfileApp: React.FC<ProfileAppProps> = ({ onOpenApp }) => {
         </div>
       </div>
       </div>
+
+      {isMobile && (
+        <ClientReviewsModal
+          open={reviewsModalOpen}
+          reviews={approvedReviews}
+          onClose={closeReviewsModal}
+          titleId="profile-client-reviews-modal-title"
+        />
+      )}
     </div>
   );
 };

@@ -812,6 +812,7 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
                 onResetDesktopLayout={onResetDesktopLayout}
                 onResetAllPreferences={onResetAllPreferences}
                 onReplayBoot={onReplayBoot}
+                isMobile
               />
             </div>
           </motion.div>
