@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, ExternalLink, Users } from 'lucide-react';
 import { useContent } from '../../cms/ContentContext';
 import { CommunityActivityType, MediaAssetRecord } from '../../cms/schema';
-import { sanitizeHttpUrl } from '../../cms/validation';
+import { sanitizeHttpUrl } from '../../cms/urlSanitizers';
 import { useSystem } from '../../os/SystemContext';
 import {
   ContentEmptyState,

@@ -2,9 +2,8 @@ import React, { Suspense, lazy } from 'react';
 import { useContent } from '../../cms/ContentContext';
 import { OSAppId, OSPreferences, SettingsTabId } from '../../os/types';
 import { AppErrorBoundary } from '../os/AppErrorBoundary';
-import { ProfileApp } from './ProfileApp';
-
-// ProfileApp loads with the first window; every other app is code-split and fetched on first open.
+// All apps are code-split and fetched on first open.
+const ProfileApp = lazy(() => import('./ProfileApp').then((m) => ({ default: m.ProfileApp })));
 const AiLabApp = lazy(() => import('./AiLabApp').then((m) => ({ default: m.AiLabApp })));
 const CloudStudioApp = lazy(() => import('./CloudStudioApp').then((m) => ({ default: m.CloudStudioApp })));
 const CommunityApp = lazy(() => import('./CommunityApp').then((m) => ({ default: m.CommunityApp })));

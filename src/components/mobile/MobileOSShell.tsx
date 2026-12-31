@@ -20,7 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { useContent } from '../../cms/ContentContext';
-import { sanitizeMediaSrc } from '../../cms/validation';
+import { sanitizeMediaSrc } from '../../cms/urlSanitizers';
 import {
   searchGlobalContent,
   splitHighlightSegments,
@@ -404,6 +404,37 @@ export const MobileOSShell: React.FC<MobileOSShellProps> = ({
                 )}
               </section>
             )}
+
+            {/* Discreet Jeycyn Solutions Commercial Links */}
+            <nav
+              aria-label="Jeycyn Solutions pages"
+              className="p-3.5 rounded-2xl bg-white/75 backdrop-blur-xl border border-white/85 shadow-[0_10px_26px_-16px_rgba(15,23,42,0.12)] space-y-2"
+            >
+              <div className="text-xs font-semibold text-[#0F172A]">Jeycyn Solutions</div>
+              <div className="flex flex-wrap gap-x-3.5 gap-y-2 text-xs text-slate-600">
+                <a href="/about" className="hover:text-[#2563EB] underline-offset-2 hover:underline">
+                  About
+                </a>
+                <a href="/services/web-development" className="hover:text-[#2563EB] underline-offset-2 hover:underline">
+                  Web Development
+                </a>
+                <a href="/services/computer-repair" className="hover:text-[#2563EB] underline-offset-2 hover:underline">
+                  IT Support
+                </a>
+                <a href="/services/cctv-installation" className="hover:text-[#2563EB] underline-offset-2 hover:underline">
+                  CCTV Installation
+                </a>
+                <a href="/services/access-control" className="hover:text-[#2563EB] underline-offset-2 hover:underline">
+                  Access Control
+                </a>
+                <a href="/services/graphic-design" className="hover:text-[#2563EB] underline-offset-2 hover:underline">
+                  Graphic Design
+                </a>
+                <a href="/contact" className="hover:text-[#2563EB] underline-offset-2 hover:underline">
+                  Contact
+                </a>
+              </div>
+            </nav>
           </>
         )}
 

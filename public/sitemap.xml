@@ -3,4 +3,25 @@
   <url>
     <loc>https://jeffbyron.vercel.app/</loc>
   </url>
+  <url>
+    <loc>https://jeffbyron.vercel.app/about</loc>
+  </url>
+  <url>
+    <loc>https://jeffbyron.vercel.app/contact</loc>
+  </url>
+  <url>
+    <loc>https://jeffbyron.vercel.app/services/web-development</loc>
+  </url>
+  <url>
+    <loc>https://jeffbyron.vercel.app/services/computer-repair</loc>
+  </url>
+  <url>
+    <loc>https://jeffbyron.vercel.app/services/cctv-installation</loc>
+  </url>
+  <url>
+    <loc>https://jeffbyron.vercel.app/services/access-control</loc>
+  </url>
+  <url>
+    <loc>https://jeffbyron.vercel.app/services/graphic-design</loc>
+  </url>
 </urlset>

@@ -35,7 +35,7 @@ import {
   sanitizeHttpUrl,
   sanitizeMailtoHref,
   sanitizeMediaSrc,
-} from '../../cms/validation';
+} from '../../cms/urlSanitizers';
 import { AvatarImage } from '../shared/AvatarImage';
 import {
   ContentEmptyState,

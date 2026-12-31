@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Expand, X } from 'lucide-react';
 import { MediaAssetRecord } from '../../../cms/schema';
-import { sanitizeMediaSrc } from '../../../cms/validation';
+import { sanitizeMediaSrc } from '../../../cms/urlSanitizers';
 
 interface MediaGalleryProps {
   assets: MediaAssetRecord[];

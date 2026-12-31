@@ -30,6 +30,12 @@ import { DESKTOP_GRID_PADDING, getGridCellMetrics } from './os/desktopStore';
 import { getStoryItemsFromRepository, StoryItem } from './os/storyItems';
 import { SystemProvider, useSystem } from './os/SystemContext';
 import { DesktopFolderItem, DesktopItem, DesktopShortcutItem, OSAppId } from './os/types';
+import {
+  DesktopWidgetLayoutMode,
+  readViewportCapabilities,
+  resolveDesktopLayoutMode,
+  subscribeViewportLayoutMode,
+} from './os/viewportLayout';
 import { WindowManagerProvider, useWindowManager } from './os/WindowManagerContext';
 import { CANONICAL_SITE_ORIGIN, SITE_METADATA, buildCanonicalUrl } from './config/site';
 
@@ -94,14 +100,14 @@ function JeycynEnvironment() {
 
   const [bootComplete, setBootComplete] = useState(false);
   const [bootKey, setBootKey] = useState(0);
-  const [isMobileViewport, setIsMobileViewport] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth < 768 : false
-  );
-  const [isTabletDesktopViewport, setIsTabletDesktopViewport] = useState(() =>
+  const [layoutMode, setLayoutMode] = useState<DesktopWidgetLayoutMode>(() =>
     typeof window !== 'undefined'
-      ? window.innerWidth >= 768 && window.innerWidth < 1024
-      : false
+      ? resolveDesktopLayoutMode(readViewportCapabilities(window))
+      : 'rail'
   );
+  const isMobileViewport = layoutMode === 'mobile';
+  const isDockedWidgetLayout =
+    layoutMode === 'tablet-dock' || layoutMode === 'landscape-shelf';
 
   const [selectedItemId, setSelectedItemId] = useState<string | null>('shortcut-projects');
   const [startMenuOpen, setStartMenuOpen] = useState(false);
@@ -129,13 +135,7 @@ function JeycynEnvironment() {
   }, []);
 
   useEffect(() => {
-    const handleResize = () => {
-      const width = window.innerWidth;
-      setIsMobileViewport(width < 768);
-      setIsTabletDesktopViewport(width >= 768 && width < 1024);
-    };
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    return subscribeViewportLayoutMode(setLayoutMode);
   }, []);
 
   useEffect(() => {
@@ -408,30 +408,31 @@ function JeycynEnvironment() {
         )}
 
         {!bootComplete && (
-          <BootScreen key={bootKey} onComplete={() => setBootComplete(true)} />
+          <BootScreen key={`boot-${bootKey}`} onComplete={() => setBootComplete(true)} />
         )}
 
-        {bootComplete && isMobileViewport && (
-          <MobileOSShell
-            activeAppId={mobileActiveAppId}
-            preferences={preferences}
-            activeSettingsTab={activeSettingsTab}
-            onChangeSettingsTab={setActiveSettingsTab}
-            onOpenApp={handleOpenApp}
-            onCloseApp={() => setMobileActiveAppId(null)}
-            onUpdatePreferences={updatePreferences}
-            onResetDesktopLayout={resetDesktopLayout}
-            onResetAllPreferences={resetAllPreferences}
-            onReplayBoot={handleReplayBoot}
-            onViewStory={handleViewStory}
-            eventsHighlighted={eventsHighlighted}
-          />
-        )}
-
-        {bootComplete && !isMobileViewport && (
+        {isMobileViewport ? (
+          <div key="mobile-shell" inert={!bootComplete} className="h-full w-full">
+            <MobileOSShell
+              activeAppId={mobileActiveAppId}
+              preferences={preferences}
+              activeSettingsTab={activeSettingsTab}
+              onChangeSettingsTab={setActiveSettingsTab}
+              onOpenApp={handleOpenApp}
+              onCloseApp={() => setMobileActiveAppId(null)}
+              onUpdatePreferences={updatePreferences}
+              onResetDesktopLayout={resetDesktopLayout}
+              onResetAllPreferences={resetAllPreferences}
+              onReplayBoot={handleReplayBoot}
+              onViewStory={handleViewStory}
+              eventsHighlighted={eventsHighlighted}
+            />
+          </div>
+        ) : (
           <motion.div
-            key={refreshPulseKey}
-            initial={preferences.reducedMotion ? false : { opacity: refreshPulseKey > 0 ? 0.88 : 0 }}
+            key={`desktop-${refreshPulseKey}`}
+            inert={!bootComplete}
+            initial={preferences.reducedMotion ? false : { opacity: refreshPulseKey > 0 ? 0.88 : 1 }}
             animate={{ opacity: 1 }}
             transition={{
               duration: preferences.reducedMotion ? 0 : 0.25,
@@ -479,7 +480,7 @@ function JeycynEnvironment() {
                   : { paddingTop: 8, paddingBottom: taskbarHeight }
               }
               className={`relative z-[3] h-full w-full pointer-events-none grid items-stretch pr-4 ${
-                anyWidgetsVisible ? 'lg:pr-[314px]' : ''
+                anyWidgetsVisible && layoutMode === 'rail' ? 'lg:pr-[314px]' : ''
               } ${
                 preferences.showDesktopIcons
                   ? 'grid-cols-[auto_minmax(0,1fr)] gap-x-[clamp(1rem,3vw,3rem)]'
@@ -516,10 +517,11 @@ function JeycynEnvironment() {
               <LivingDesktopCenter
                 preferences={preferences}
                 onOpenApp={handleOpenApp}
+                layoutMode={layoutMode === 'rail' ? 'rail' : layoutMode === 'landscape-shelf' ? 'landscape-shelf' : 'tablet-dock'}
                 tabletWidgetDock={
-                  isTabletDesktopViewport ? (
+                  isDockedWidgetLayout ? (
                     <DesktopWidgets
-                      variant="tablet-dock"
+                      variant={layoutMode}
                       preferences={preferences}
                       onOpenApp={handleOpenApp}
                       onOpenSettings={() => openSettingsTab('desktop')}
@@ -532,7 +534,7 @@ function JeycynEnvironment() {
             </div>
 
             {/* Non-obstructing Configurable Desktop Widgets (single mounted instance across breakpoints) */}
-            {!isTabletDesktopViewport && (
+            {!isDockedWidgetLayout && (
               <DesktopWidgets
                 variant="rail"
                 preferences={preferences}
@@ -717,7 +719,7 @@ export default function App() {
     document.title = adminRoute
       ? SITE_METADATA.adminTitle
       : reviewRoute
-        ? 'Share a Client Review — JEYCYN OS'
+        ? SITE_METADATA.reviewTitle
         : SITE_METADATA.title;
 
     let robotsMeta = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
@@ -726,7 +728,11 @@ export default function App() {
       robotsMeta.name = 'robots';
       document.head.appendChild(robotsMeta);
     }
-    robotsMeta.content = adminRoute ? 'noindex, nofollow, noarchive' : 'index, follow';
+    robotsMeta.content = adminRoute
+      ? 'noindex, nofollow, noarchive'
+      : reviewRoute
+        ? 'noindex, follow'
+        : 'index, follow';
 
     const existingCanonical = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
     if (adminRoute || reviewRoute) {

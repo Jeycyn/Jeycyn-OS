@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { AlertCircle, Check, Copy, ExternalLink, Mail, Send } from 'lucide-react';
 import { useContent } from '../../cms/ContentContext';
-import { sanitizeChannelHref, sanitizeHttpUrl, sanitizeMailtoHref } from '../../cms/validation';
+import { sanitizeChannelHref, sanitizeHttpUrl, sanitizeMailtoHref } from '../../cms/urlSanitizers';
 import { useSystem } from '../../os/SystemContext';
 import { ContentErrorState, ContentLoadingState } from './shared/ContentStateView';
 import { ArcReactorStage, ContactStagePhase } from './contact/ArcReactorStage';

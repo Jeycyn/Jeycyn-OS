@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useContent } from '../../cms/ContentContext';
-import { sanitizeChannelHref, sanitizeMailtoHref, sanitizeMediaSrc } from '../../cms/validation';
+import { sanitizeChannelHref, sanitizeMailtoHref, sanitizeMediaSrc } from '../../cms/urlSanitizers';
 import { getSupabaseClient } from '../../lib/supabase/client';
 import { OSAppId } from '../../os/types';
 

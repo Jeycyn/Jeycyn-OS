@@ -376,6 +376,58 @@ export const StartMenu: React.FC<StartMenuProps> = ({
         )}
       </div>
 
+      {/* Discreet Commercial Site Navigation */}
+      <nav
+        aria-label="Jeycyn Solutions pages"
+        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-5 py-2.5 border-t border-slate-200/75 bg-white/75 text-[11px] text-slate-600"
+      >
+        <span className="font-medium text-slate-500">Jeycyn Solutions</span>
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
+          <a
+            href="/about"
+            className="hover:text-[#2563EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 rounded"
+          >
+            About
+          </a>
+          <a
+            href="/services/web-development"
+            className="hover:text-[#2563EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 rounded"
+          >
+            Web Dev
+          </a>
+          <a
+            href="/services/computer-repair"
+            className="hover:text-[#2563EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 rounded"
+          >
+            IT Support
+          </a>
+          <a
+            href="/services/cctv-installation"
+            className="hover:text-[#2563EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 rounded"
+          >
+            CCTV
+          </a>
+          <a
+            href="/services/access-control"
+            className="hover:text-[#2563EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 rounded"
+          >
+            Access Control
+          </a>
+          <a
+            href="/services/graphic-design"
+            className="hover:text-[#2563EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 rounded"
+          >
+            Design
+          </a>
+          <a
+            href="/contact"
+            className="hover:text-[#2563EB] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 rounded"
+          >
+            Contact
+          </a>
+        </div>
+      </nav>
+
       {/* Footer Actions */}
       <div className="flex items-center justify-between px-5 py-3 border-t border-slate-200/75 bg-slate-50/70">
         <button

@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { ArrowRight, ChevronLeft, ChevronRight, FolderKanban, Mail } from 'lucide-react';
 import { useContent } from '../../cms/ContentContext';
 import { ProjectRecord } from '../../cms/schema';
-import { sanitizeMediaSrc } from '../../cms/validation';
+import { sanitizeMediaSrc } from '../../cms/urlSanitizers';
 import { useSystem } from '../../os/SystemContext';
 import { OSAppId, OSPreferences } from '../../os/types';
 import { AvatarImage } from '../shared/AvatarImage';
@@ -11,6 +11,7 @@ import { AvatarImage } from '../shared/AvatarImage';
 interface LivingDesktopCenterProps {
   preferences: OSPreferences;
   onOpenApp: (id: OSAppId) => void;
+  layoutMode?: 'tablet-dock' | 'landscape-shelf' | 'rail';
   tabletWidgetDock?: React.ReactNode;
 }
 
@@ -143,6 +144,7 @@ const ProjectCardFace: React.FC<ProjectCardFaceProps> = ({
 export const LivingDesktopCenter: React.FC<LivingDesktopCenterProps> = ({
   preferences,
   onOpenApp,
+  layoutMode = 'rail',
   tabletWidgetDock,
 }) => {
   const { repository } = useContent();
@@ -245,8 +247,16 @@ export const LivingDesktopCenter: React.FC<LivingDesktopCenterProps> = ({
   const occupiedOffsets = new Set(slides.map((_, i) => getRelativeOffset(i)));
   const ghostOffsets = [-1, 1].filter((o) => !occupiedOffsets.has(o));
 
+  const isLandscapeShelf = layoutMode === 'landscape-shelf';
+
   return (
-    <div className="@container relative z-[3] w-full h-full min-w-0 min-h-0 flex flex-col items-center md:max-lg:justify-start lg:justify-center gap-[clamp(1.25rem,3vh,2.5rem)] md:max-lg:gap-[clamp(1rem,2.2vh,1.75rem)] md:max-lg:pt-[clamp(1rem,3vh,2.25rem)] md:max-lg:pb-[88px] md:max-lg:overflow-y-auto md:max-lg:overflow-x-clip md:max-lg:os-scroll md:max-lg:pointer-events-auto lg:pointer-events-none px-[clamp(0.25rem,1.5vw,1rem)]">
+    <div
+      className={`@container relative z-[3] w-full h-full min-w-0 min-h-0 flex flex-col items-center px-[clamp(0.25rem,1.5vw,1rem)] ${
+        isLandscapeShelf
+          ? 'justify-start gap-[clamp(0.9rem,2vh,1.5rem)] pt-[clamp(0.75rem,2.2vh,1.75rem)] pb-[88px] overflow-y-auto overflow-x-clip os-scroll pointer-events-auto'
+          : 'md:max-lg:justify-start lg:justify-center gap-[clamp(1.25rem,3vh,2.5rem)] md:max-lg:gap-[clamp(1rem,2.2vh,1.75rem)] md:max-lg:pt-[clamp(1rem,3vh,2.25rem)] md:max-lg:pb-[88px] md:max-lg:overflow-y-auto md:max-lg:overflow-x-clip md:max-lg:os-scroll md:max-lg:pointer-events-auto lg:pointer-events-none'
+      }`}
+    >
       {/* A. Upper-Center Open-Canvas Profile Header (no card box) */}
       <motion.div
         initial={reducedMotion ? false : { opacity: 0, y: -10 }}
@@ -343,7 +353,11 @@ export const LivingDesktopCenter: React.FC<LivingDesktopCenterProps> = ({
         aria-label="Projects Gallery"
         tabIndex={0}
         onKeyDown={handleGalleryKeyDown}
-        className="relative w-full max-w-4xl mx-auto overflow-x-clip flex flex-col items-center gap-[clamp(1.5rem,3.5vh,2.25rem)] md:max-lg:gap-[clamp(1.1rem,2.5vh,1.75rem)] shrink-0 focus:outline-none pointer-events-none"
+        className={`relative w-full max-w-4xl mx-auto overflow-x-clip flex flex-col items-center shrink-0 focus:outline-none pointer-events-none ${
+          isLandscapeShelf
+            ? 'gap-[clamp(0.9rem,2vh,1.5rem)]'
+            : 'gap-[clamp(1.5rem,3.5vh,2.25rem)] md:max-lg:gap-[clamp(1.1rem,2.5vh,1.75rem)]'
+        }`}
       >
         <div
           className="relative w-full flex items-center justify-center"

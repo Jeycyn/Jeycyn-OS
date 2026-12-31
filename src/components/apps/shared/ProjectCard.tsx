@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArrowRight, ExternalLink, GitBranch } from 'lucide-react';
 import { ExperimentStatus, MediaAssetRecord, ProjectKind, ProjectRecord } from '../../../cms/schema';
-import { sanitizeHttpUrl, sanitizeMediaSrc } from '../../../cms/validation';
+import { sanitizeHttpUrl, sanitizeMediaSrc } from '../../../cms/urlSanitizers';
 
 const PROJECT_KIND_LABELS: Partial<Record<ProjectKind, string>> = {
   experiment: 'Experiment',

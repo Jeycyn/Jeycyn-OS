@@ -5,7 +5,7 @@ import {
   sanitizeChannelHref,
   sanitizeHttpUrl,
   sanitizeMailtoHref,
-} from '../../cms/validation';
+} from '../../cms/urlSanitizers';
 
 interface ContactLinksWidgetProps {
   surfaceClass: string;

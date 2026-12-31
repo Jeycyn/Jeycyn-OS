@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { useContent } from '../../cms/ContentContext';
-import { sanitizeHttpUrl, sanitizeMailtoHref } from '../../cms/validation';
+import { sanitizeHttpUrl, sanitizeMailtoHref } from '../../cms/urlSanitizers';
 import { searchGlobalContent } from '../../os/searchEngine';
 import { useSystem } from '../../os/SystemContext';
 import type { AppLaunchIntent, OSTaskbarPosition } from '../../os/types';

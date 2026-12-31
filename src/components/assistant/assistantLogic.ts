@@ -7,7 +7,7 @@ import type {
   ProjectRecord,
   SpecialtyRecord,
 } from '../../cms/schema';
-import { isSafeHttpUrl, sanitizeChannelHref, sanitizeMailtoHref } from '../../cms/validation';
+import { isSafeHttpUrl, sanitizeChannelHref, sanitizeMailtoHref } from '../../cms/urlSanitizers';
 import {
   GlobalSearchResult,
   normalizeQueryText,

@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { useContent } from '../../../cms/ContentContext';
 import { MediaAssetRecord, ProjectRecord } from '../../../cms/schema';
-import { sanitizeHttpUrl, sanitizeMediaSrc } from '../../../cms/validation';
+import { sanitizeHttpUrl, sanitizeMediaSrc } from '../../../cms/urlSanitizers';
 import { useOptionalSystem } from '../../../os/SystemContext';
 import { MediaGallery } from './MediaGallery';
 

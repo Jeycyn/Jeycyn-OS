@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AlertTriangle, Check, ChevronDown, ChevronUp, Copy, ExternalLink, Mail, RotateCcw } from 'lucide-react';
 import { ContactInformationRecord, ProfessionalLink } from '../../../cms/schema';
-import { sanitizeChannelHref, sanitizeHttpUrl } from '../../../cms/validation';
+import { sanitizeChannelHref, sanitizeHttpUrl } from '../../../cms/urlSanitizers';
 
 export interface BeamProjectionProps {
   isWide: boolean;

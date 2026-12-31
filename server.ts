@@ -21,7 +21,9 @@ import {
   verifyOwnerBearerToken,
 } from './server/contactApi.ts';
 import { handlePublicReviewSubmission } from './server/reviewsApi.ts';
-import { CANONICAL_SITE_ORIGIN, SITE_METADATA } from './src/config/site.ts';
+import { renderCommercialRouteHtml } from './src/config/commercialHtml.ts';
+import { applySeoHtml, type AppShellRoute } from './src/config/routeHtml.ts';
+import { CANONICAL_SITE_ORIGIN, SERVICE_PATHS } from './src/config/site.ts';
 
 const PORT = parseIntEnv(process.env.PORT, 3000, { min: 1, max: 65535 });
 const TRUST_PROXY_HOPS = parseIntEnv(process.env.TRUST_PROXY_HOPS, 1, { min: 0, max: 10 });
@@ -50,7 +52,7 @@ function buildProductionCsp(env: NodeJS.ProcessEnv = process.env): string {
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
-    `img-src 'self' data: blob: ${supabaseHttps}`,
+    `img-src 'self' data: blob: https:`,
     `media-src 'self' blob: ${supabaseHttps}`,
     `connect-src 'self' ${supabaseHttps} ${supabaseWss}`,
     "object-src 'none'",
@@ -115,30 +117,6 @@ function structuredServerLog(
 
 function isAdminPath(pathname: string): boolean {
   return pathname === '/admin' || pathname.startsWith('/admin/');
-}
-
-function applySeoHtml(
-  rawHtml: string,
-  options: { isAdmin: boolean; siteOrigin: string }
-): string {
-  const effectiveOrigin = options.siteOrigin || CANONICAL_SITE_ORIGIN;
-  let html = rawHtml
-    .split('__SITE_ORIGIN__')
-    .join(effectiveOrigin)
-    .split(CANONICAL_SITE_ORIGIN)
-    .join(effectiveOrigin);
-
-  if (options.isAdmin) {
-    html = html
-      .replace(/<title>[\s\S]*?<\/title>/i, `<title>${SITE_METADATA.adminTitle}</title>`)
-      .replace(
-        /<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/i,
-        '<meta name="robots" content="noindex, nofollow, noarchive" />'
-      )
-      .replace(/\s*<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>\s*/i, '\n    ');
-  }
-
-  return html;
 }
 
 async function startServer() {
@@ -421,6 +399,30 @@ async function startServer() {
     res.redirect(301, '/');
   });
 
+  const commercialRoutePaths = [
+    '/about',
+    '/about/',
+    '/contact',
+    '/contact/',
+    ...SERVICE_PATHS.flatMap((p) => [p, `${p}/`]),
+  ];
+  app.get(commercialRoutePaths, (req, res) => {
+    const siteOrigin =
+      resolveSiteOrigin({
+        appUrl: process.env.APP_URL,
+        isProduction: IS_PRODUCTION,
+        protocol: req.protocol,
+        host: req.get('host'),
+      }) || CANONICAL_SITE_ORIGIN;
+    const html = renderCommercialRouteHtml(req.path, siteOrigin);
+    if (!html) {
+      res.status(404).type('text/plain; charset=utf-8').send('Not Found');
+      return;
+    }
+    res.setHeader('Cache-Control', 'no-cache');
+    res.status(200).type('html').send(html);
+  });
+
   if (!IS_PRODUCTION) {
     // Dynamically import Vite only in development so production startup stays lean.
     const { createServer: createViteServer } = await import('vite');
@@ -447,7 +449,7 @@ async function startServer() {
     const sendAppShell = (
       req: express.Request,
       res: express.Response,
-      options: { isAdmin: boolean }
+      options: { route: AppShellRoute }
     ) => {
       const indexFile = path.join(distDir, 'index.html');
       if (!fs.existsSync(indexFile)) {
@@ -462,26 +464,28 @@ async function startServer() {
           host: req.get('host'),
         }) || CANONICAL_SITE_ORIGIN;
       const html = applySeoHtml(fs.readFileSync(indexFile, 'utf8'), {
-        isAdmin: options.isAdmin,
+        route: options.route,
         siteOrigin,
       });
-      res.setHeader('Cache-Control', options.isAdmin ? 'no-store' : 'no-cache');
-      if (options.isAdmin) {
+      res.setHeader('Cache-Control', options.route === 'admin' ? 'no-store' : 'no-cache');
+      if (options.route === 'admin') {
         res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+      } else if (options.route === 'review') {
+        res.setHeader('X-Robots-Tag', 'noindex, follow');
       }
       res.status(200).type('html').send(html);
     };
 
     app.get('/', (req, res) => {
-      sendAppShell(req, res, { isAdmin: false });
+      sendAppShell(req, res, { route: 'home' });
     });
 
     app.get(['/review', '/review/'], (req, res) => {
-      sendAppShell(req, res, { isAdmin: false });
+      sendAppShell(req, res, { route: 'review' });
     });
 
     app.get(['/admin', '/admin/*'], (req, res) => {
-      sendAppShell(req, res, { isAdmin: true });
+      sendAppShell(req, res, { route: 'admin' });
     });
 
     app.use((req, res) => {

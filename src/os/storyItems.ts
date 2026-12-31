@@ -4,7 +4,7 @@ import {
   CommunityActivityRecord,
   CommunityActivityType,
 } from '../cms/schema';
-import { sanitizeHttpUrl, sanitizeMediaSrc } from '../cms/validation';
+import { sanitizeHttpUrl, sanitizeMediaSrc } from '../cms/urlSanitizers';
 
 export type StoryKind = 'event' | 'achievement';
 
