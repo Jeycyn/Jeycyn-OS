@@ -106,7 +106,7 @@ export const AdminLoginScreen: React.FC<AdminLoginScreenProps> = ({ onExitToOS }
     : 'Send Recovery Instructions';
 
   return (
-    <div className="min-h-screen bg-[#F6F8FB] text-[#0F172A] flex flex-col justify-between p-6 sm:p-10 overflow-y-auto">
+    <div className="min-h-screen bg-[#F6F8FB] text-[#0F172A] flex flex-col justify-between p-6 sm:p-10 pt-[max(1.5rem,env(safe-area-inset-top,0px))] pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] overflow-y-auto">
       <div className="max-w-5xl w-full mx-auto flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <JeycynOSMark size={20} className="text-[#0F172A]" />

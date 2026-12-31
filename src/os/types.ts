@@ -88,6 +88,7 @@ export interface OSWindowState {
 }
 
 export interface WidgetVisibilityPreferences {
+  /** Controls the Client Reviews widget (kept under existing key for backwards compatibility). */
   clockDate: boolean;
   eventsAchievements: boolean;
   /** Controls the Contact & Social Links widget (kept under existing key for backwards compatibility). */

@@ -11,12 +11,13 @@ import {
   mapMediaRow,
   mapProfileRow,
   mapProjectRow,
+  mapReviewRow,
   mapSpecialtyRow,
 } from '../lib/supabase/mappers';
 import { DEFAULT_ASSISTANT_CONFIG } from './assistantDefaults';
 import { defaultContentRepository } from './defaultStore';
 import { SnapshotContentRepository } from './SnapshotContentRepository';
-import { MediaAssetRecord, PortfolioContentSnapshot } from './schema';
+import { ClientReviewRecord, MediaAssetRecord, PortfolioContentSnapshot } from './schema';
 
 const DEFAULT_CACHE_TTL_MS = 60_000;
 export const CMS_SYNC_CHANNEL_NAME = 'jeycyn-cms-sync';
@@ -209,6 +210,33 @@ export async function fetchPublicSupabaseRepository(options?: {
     /* keep defaults */
   }
 
+  // Client reviews table arrives with migration 0010. Fetch independently so databases
+  // that have not applied 0010 yet still load the rest of the portfolio cleanly.
+  let reviews: ClientReviewRecord[] = [];
+  try {
+    const reviewsRes = await withTimeout(
+      Promise.resolve(
+        client
+          .from('cms_reviews')
+          .select(
+            'id, client_name, organisation, service_or_project, review_text, rating, status, featured, sort_order, approved_at, created_at, updated_at'
+          )
+          .eq('status', 'approved')
+          .order('featured', { ascending: false })
+          .order('sort_order', { ascending: true })
+          .order('approved_at', { ascending: false, nullsFirst: false })
+          .order('created_at', { ascending: false })
+      ),
+      6000,
+      'fetch_reviews'
+    );
+    if (!reviewsRes.error && Array.isArray(reviewsRes.data)) {
+      reviews = reviewsRes.data.map((r) => mapReviewRow(r as Record<string, unknown>));
+    }
+  } catch {
+    /* keep empty array */
+  }
+
   const baseline = defaultContentRepository.getSnapshot();
 
   const mediaAssets: Record<string, MediaAssetRecord> = {
@@ -275,6 +303,7 @@ export async function fetchPublicSupabaseRepository(options?: {
     contactInformation,
     desktopApps,
     assistant,
+    reviews,
   };
 
   const fetchedAt = new Date().toISOString();

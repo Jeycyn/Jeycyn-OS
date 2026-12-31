@@ -13,6 +13,7 @@ import {
   Bot,
   Mail,
   Menu,
+  MessageSquareQuote,
   MonitorCog,
   User,
   Users,
@@ -35,6 +36,7 @@ import { AdminEnquiriesPanel } from './panels/AdminEnquiriesPanel';
 import { AdminMediaPanel } from './panels/AdminMediaPanel';
 import { AdminProfilePanel, AdminSpecialtiesPanel } from './panels/AdminProfileSpecialtiesPanel';
 import { AdminProjectsPanel } from './panels/AdminProjectsPanel';
+import { AdminReviewsPanel } from './panels/AdminReviewsPanel';
 
 export type AdminSectionId =
   | 'dashboard'
@@ -46,6 +48,7 @@ export type AdminSectionId =
   | 'media'
   | 'experience'
   | 'community'
+  | 'reviews'
   | 'contact'
   | 'assistant'
   | 'desktop';
@@ -64,6 +67,7 @@ const NAV_ITEMS: Array<{
   { id: 'specialties', label: 'Specialties', icon: Compass },
   { id: 'experience', label: 'Experience & Honours', icon: Briefcase },
   { id: 'community', label: 'Community', icon: Users },
+  { id: 'reviews', label: 'Client Reviews', icon: MessageSquareQuote },
   { id: 'contact', label: 'Contact', icon: Mail },
   { id: 'assistant', label: 'Assistant Bot', icon: Bot },
   { id: 'desktop', label: 'Desktop Config', icon: MonitorCog },
@@ -150,6 +154,13 @@ const AdminWorkspaceInner: React.FC<AdminPortalProps> = ({ onExitToOS }) => {
                   workspaceData.stats.newEnquiriesCount > 0 && (
                     <span className="px-1.5 py-0.5 text-[10px] font-mono-tabular rounded bg-[#2563EB] text-white">
                       {workspaceData.stats.newEnquiriesCount}
+                    </span>
+                  )}
+                {item.id === 'reviews' &&
+                  workspaceData &&
+                  workspaceData.stats.pendingReviewsCount > 0 && (
+                    <span className="px-1.5 py-0.5 text-[10px] font-mono-tabular rounded bg-amber-600 text-white">
+                      {workspaceData.stats.pendingReviewsCount}
                     </span>
                   )}
               </button>
@@ -253,7 +264,21 @@ const AdminWorkspaceInner: React.FC<AdminPortalProps> = ({ onExitToOS }) => {
                       }`}
                     >
                       <Icon size={15} />
-                      <span>{item.label}</span>
+                      <span className="flex-1 text-left truncate">{item.label}</span>
+                      {item.id === 'enquiries' &&
+                        workspaceData &&
+                        workspaceData.stats.newEnquiriesCount > 0 && (
+                          <span className="px-1.5 py-0.5 text-[10px] font-mono-tabular rounded bg-[#2563EB] text-white">
+                            {workspaceData.stats.newEnquiriesCount}
+                          </span>
+                        )}
+                      {item.id === 'reviews' &&
+                        workspaceData &&
+                        workspaceData.stats.pendingReviewsCount > 0 && (
+                          <span className="px-1.5 py-0.5 text-[10px] font-mono-tabular rounded bg-amber-600 text-white">
+                            {workspaceData.stats.pendingReviewsCount}
+                          </span>
+                        )}
                     </button>
                   );
                 })}
@@ -352,6 +377,13 @@ const AdminWorkspaceInner: React.FC<AdminPortalProps> = ({ onExitToOS }) => {
                 {section === 'community' && (
                   <AdminCommunityPanel
                     snapshot={workspaceData.snapshot}
+                    onReload={handleReloadAndSyncPublic}
+                  />
+                )}
+                {section === 'reviews' && (
+                  <AdminReviewsPanel
+                    reviews={workspaceData.reviews}
+                    schemaReady={workspaceData.reviewsSchemaReady}
                     onReload={handleReloadAndSyncPublic}
                   />
                 )}

@@ -19,9 +19,16 @@ import {
 import {
   UpstashUnavailableError,
   createUpstashContactGuards,
+  createUpstashReviewGuards,
   type UpstashContactGuards,
+  type UpstashReviewGuards,
   type UpstashSlidingWindowRateLimiter,
 } from './upstashState.ts';
+import {
+  handlePublicReviewSubmission,
+  inspectReviewSubmission,
+  type ReviewSubmissionResponse,
+} from './reviewsApi.ts';
 
 export const MAX_CONTACT_BODY_BYTES = 32 * 1024;
 
@@ -652,6 +659,260 @@ export function buildContactEndpointHandler(deps?: {
         persisted: false,
         emailDispatched: false,
         emailStatus: 'not_configured',
+      });
+    }
+  };
+}
+
+export function buildReviewEndpointHandler(deps?: {
+  env?: NodeJS.ProcessEnv;
+  createGuardsFn?: (
+    env: NodeJS.ProcessEnv
+  ) => UpstashReviewGuards<ReviewSubmissionResponse> | null;
+  submitReviewFn?: typeof handlePublicReviewSubmission;
+  waitOptions?: { maxWaitMs?: number; pollIntervalMs?: number };
+  nowFn?: () => number;
+}) {
+  return async (req: VercelLikeRequest, res: VercelLikeResponse): Promise<void> => {
+    const env = deps?.env ?? process.env;
+    const isProduction = env.NODE_ENV === 'production' || env.VERCEL === '1';
+    const nowFn = deps?.nowFn ?? Date.now;
+    const createGuards =
+      deps?.createGuardsFn ??
+      ((runtimeEnv) => createUpstashReviewGuards<ReviewSubmissionResponse>({ env: runtimeEnv }));
+
+    applyApiSecurityHeaders(req, res, env);
+    if (req.method === 'OPTIONS') {
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
+    if (req.method !== 'POST') {
+      sendMethodNotAllowed(res, 'POST, OPTIONS');
+      return;
+    }
+
+    const originAllowed = isAllowedRequestOrigin({
+      origin: getHeaderValue(req, 'origin'),
+      appUrl: env.APP_URL,
+      corsAllowedOrigin: env.CORS_ALLOWED_ORIGIN,
+      requestHost: getHeaderValue(req, 'host'),
+      isProduction,
+    });
+    if (!originAllowed) {
+      structuredLog('warn', 'review_origin_rejected', {
+        hasOrigin: Boolean(getHeaderValue(req, 'origin')),
+      });
+      sendJson(res, 403, {
+        ok: false,
+        code: 'VALIDATION_ERROR',
+        message: 'Cross-origin review submission is not permitted.',
+      });
+      return;
+    }
+
+    const bodyResult = await readJsonBodyWithLimit(req, MAX_CONTACT_BODY_BYTES);
+    if (!bodyResult.ok) {
+      sendJson(res, bodyResult.status, {
+        ok: false,
+        code: 'VALIDATION_ERROR',
+        message: bodyResult.error,
+      });
+      return;
+    }
+
+    const clientIp = extractTrustedClientIp(req, env);
+    const nowMs = nowFn();
+
+    // Validate fields, mandatory consent, honeypot, velocity, and spam score before Redis.
+    const precheck = inspectReviewSubmission(bodyResult.body, clientIp, nowMs);
+    if (!precheck.ok) {
+      sendJson(res, precheck.response.httpStatus, precheck.response.body);
+      return;
+    }
+
+    // Fail closed if Upstash Redis is not configured — never fall back to process-local Maps.
+    const guards = createGuards(env);
+    if (!guards) {
+      structuredLog('error', 'review_upstash_redis_unconfigured');
+      sendJson(res, 503, {
+        ok: false,
+        code: 'BACKEND_UNCONFIGURED',
+        message: 'The review submission service is temporarily unavailable.',
+      });
+      return;
+    }
+
+    const consumedSlots: Array<{
+      limiter: UpstashSlidingWindowRateLimiter;
+      key: string;
+      member?: string;
+    }> = [];
+    let lockToken: string | null = null;
+
+    const releaseRateSlots = async () => {
+      for (const slot of consumedSlots) {
+        try {
+          await slot.limiter.release(slot.key, slot.member);
+        } catch {
+          // Best-effort rollback; TTL expires slots automatically.
+        }
+      }
+    };
+
+    const releaseLock = async () => {
+      if (!lockToken) return;
+      const tokenToRelease = lockToken;
+      lockToken = null;
+      try {
+        await guards.idempotencyStore.release(precheck.idempotencyKey, tokenToRelease);
+      } catch {
+        // Best-effort release; 60s lease TTL prevents permanent locks.
+      }
+    };
+
+    try {
+      const acquireResult = await guards.idempotencyStore.acquire(
+        precheck.idempotencyKey,
+        precheck.payloadHash
+      );
+
+      if (acquireResult.status === 'conflict') {
+        sendJson(res, 409, {
+          ok: false,
+          code: 'IDEMPOTENCY_CONFLICT',
+          message: 'This submission key was already used for a different review.',
+        });
+        return;
+      }
+
+      if (acquireResult.status === 'hit') {
+        sendJson(res, acquireResult.response.httpStatus, {
+          ...acquireResult.response.body,
+          duplicate: true,
+        });
+        return;
+      }
+
+      if (acquireResult.status === 'inflight') {
+        const waited = await guards.idempotencyStore.waitForCompletion(
+          precheck.idempotencyKey,
+          precheck.payloadHash,
+          deps?.waitOptions
+        );
+        if (waited.status === 'hit') {
+          sendJson(res, waited.response.httpStatus, {
+            ...waited.response.body,
+            duplicate: true,
+          });
+          return;
+        }
+        sendJson(res, 409, {
+          ok: false,
+          code: 'IDEMPOTENCY_CONFLICT',
+          message: 'An identical review submission is already in progress.',
+        });
+        return;
+      }
+
+      lockToken = acquireResult.lockToken;
+
+      const ipLimit = await guards.ipLimiter.check(precheck.ipHash, nowMs);
+      if (!ipLimit.allowed) {
+        await releaseLock();
+        res.setHeader('Retry-After', String(ipLimit.retryAfterSeconds));
+        sendJson(res, 429, {
+          ok: false,
+          code: 'RATE_LIMITED',
+          message: `Too many review submissions recently. Please wait ${ipLimit.retryAfterSeconds}s and try again.`,
+          retryAfterSeconds: ipLimit.retryAfterSeconds,
+        });
+        return;
+      }
+      consumedSlots.push({
+        limiter: guards.ipLimiter,
+        key: precheck.ipHash,
+        member: ipLimit.slotMember,
+      });
+
+      const globalLimit = await guards.globalLimiter.check('reviews-global', nowMs);
+      if (!globalLimit.allowed) {
+        await releaseRateSlots();
+        await releaseLock();
+        res.setHeader('Retry-After', String(globalLimit.retryAfterSeconds));
+        sendJson(res, 429, {
+          ok: false,
+          code: 'RATE_LIMITED',
+          message: `Too many review submissions recently. Please wait ${globalLimit.retryAfterSeconds}s and try again.`,
+          retryAfterSeconds: globalLimit.retryAfterSeconds,
+        });
+        return;
+      }
+      consumedSlots.push({
+        limiter: guards.globalLimiter,
+        key: 'reviews-global',
+        member: globalLimit.slotMember,
+      });
+
+      const submitReview = deps?.submitReviewFn ?? handlePublicReviewSubmission;
+      const result = await submitReview({
+        body: bodyResult.body,
+        ip: clientIp,
+        nowMs,
+        env,
+        onInternalError: (event, detail) => {
+          structuredLog('error', event, { detail: sanitizeServerLogDetail(detail) });
+        },
+      });
+
+      if (result.httpStatus === 201 && result.body.ok) {
+        await guards.idempotencyStore.commit(
+          precheck.idempotencyKey,
+          precheck.payloadHash,
+          lockToken,
+          result
+        );
+        lockToken = null;
+      } else {
+        await releaseRateSlots();
+        await releaseLock();
+      }
+
+      if (result.body.retryAfterSeconds) {
+        res.setHeader('Retry-After', String(result.body.retryAfterSeconds));
+      }
+
+      structuredLog(result.body.ok ? 'info' : 'warn', 'public_review_processed', {
+        code: result.body.code,
+        status: result.httpStatus,
+      });
+
+      sendJson(res, result.httpStatus, result.body);
+    } catch (err) {
+      await releaseRateSlots();
+      await releaseLock();
+
+      if (err instanceof UpstashUnavailableError) {
+        structuredLog('error', 'review_upstash_redis_unavailable', {
+          message: sanitizeServerLogDetail(err.message),
+        });
+        sendJson(res, 503, {
+          ok: false,
+          code: 'BACKEND_UNCONFIGURED',
+          message: 'The review submission service is temporarily unavailable.',
+        });
+        return;
+      }
+
+      structuredLog('error', 'public_review_exception', {
+        message: sanitizeServerLogDetail(
+          err instanceof Error ? err.message : 'Unexpected server error'
+        ),
+      });
+      sendJson(res, 500, {
+        ok: false,
+        code: 'DATABASE_ERROR',
+        message: 'Unexpected server error while processing review.',
       });
     }
   };

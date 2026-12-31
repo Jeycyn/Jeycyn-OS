@@ -5,6 +5,9 @@ import {
   AssistantFaqRecord,
   AuditLogRecord,
   CMSCollectionName,
+  ClientReviewRecord,
+  ClientReviewSource,
+  ClientReviewStatus,
   CommunityActivityRecord,
   CommunityActivityType,
   ContactChannel,
@@ -301,6 +304,58 @@ export function mapContactEnquiryRow(row: Record<string, unknown>): ContactEnqui
     adminNotes: row.admin_notes ? String(row.admin_notes) : undefined,
     readAt: row.read_at ? String(row.read_at) : undefined,
     archivedAt: row.archived_at ? String(row.archived_at) : undefined,
+    createdAt: String(row.created_at ?? new Date().toISOString()),
+    updatedAt: String(row.updated_at ?? new Date().toISOString()),
+  };
+}
+
+export function mapReviewRow(row: Record<string, unknown>): ClientReviewRecord {
+  const rawStatus = String(row.status ?? 'draft');
+  const status: ClientReviewStatus =
+    rawStatus === 'approved' ||
+    rawStatus === 'pending' ||
+    rawStatus === 'rejected' ||
+    rawStatus === 'archived'
+      ? rawStatus
+      : 'draft';
+
+  const source: ClientReviewSource | undefined =
+    row.source === 'public' || row.source === 'owner' ? row.source : undefined;
+
+  const consentLanguage: 'en' | 'sw' | undefined =
+    row.consent_language === 'en' || row.consent_language === 'sw'
+      ? row.consent_language
+      : undefined;
+
+  const rawRating = row.rating;
+  const parsedRating =
+    typeof rawRating === 'number' && Number.isInteger(rawRating) && rawRating >= 1 && rawRating <= 5
+      ? rawRating
+      : typeof rawRating === 'string' && /^[1-5]$/.test(rawRating.trim())
+        ? Number(rawRating.trim())
+        : null;
+
+  return {
+    id: String(row.id),
+    clientName: String(row.client_name ?? ''),
+    organisation: row.organisation ? String(row.organisation) : undefined,
+    serviceOrProject: row.service_or_project ? String(row.service_or_project) : undefined,
+    reviewText: String(row.review_text ?? ''),
+    rating: parsedRating,
+    status,
+    featured: status === 'approved' && Boolean(row.featured),
+    order:
+      typeof row.sort_order === 'number' && Number.isFinite(row.sort_order)
+        ? row.sort_order
+        : Number(row.sort_order ?? 0) || 0,
+    source,
+    consentGiven: typeof row.consent_given === 'boolean' ? row.consent_given : undefined,
+    consentLanguage,
+    consentVersion: row.consent_version ? String(row.consent_version) : undefined,
+    consentAt: row.consent_at ? String(row.consent_at) : undefined,
+    spamScore: typeof row.spam_score === 'number' && Number.isFinite(row.spam_score) ? row.spam_score : undefined,
+    rejectedAt: row.rejected_at ? String(row.rejected_at) : undefined,
+    approvedAt: row.approved_at ? String(row.approved_at) : undefined,
     createdAt: String(row.created_at ?? new Date().toISOString()),
     updatedAt: String(row.updated_at ?? new Date().toISOString()),
   };

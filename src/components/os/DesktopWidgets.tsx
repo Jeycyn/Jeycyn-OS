@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { SlidersHorizontal } from 'lucide-react';
+import React from 'react';
 import { OSAppId, OSPreferences } from '../../os/types';
 import { StoryItem } from '../../os/storyItems';
+import { ClientReviewsWidget } from './ClientReviewsWidget';
 import { EventsAchievementsWidget } from './EventsAchievementsWidget';
 import { ContactLinksWidget } from './ContactLinksWidget';
 
@@ -20,15 +20,7 @@ export const DesktopWidgets: React.FC<DesktopWidgetsProps> = ({
   onViewStory,
   eventsHighlighted = false,
 }) => {
-
-  const [now, setNow] = useState(() => new Date());
-
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  const { widgets, elevatedGlassSurfaces, taskbarShowClockSeconds, taskbarPosition } = preferences;
+  const { widgets, elevatedGlassSurfaces, taskbarPosition } = preferences;
   const showEventsAchievements = Boolean(onViewStory) && widgets.eventsAchievements;
   const anyVisible =
     widgets.clockDate ||
@@ -40,19 +32,6 @@ export const DesktopWidgets: React.FC<DesktopWidgetsProps> = ({
   const surfaceClass = elevatedGlassSurfaces
     ? 'bg-white/76 backdrop-blur-xl'
     : 'bg-white/94 backdrop-blur-md';
-
-  const timeString = now.toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit',
-    ...(taskbarShowClockSeconds ? { second: '2-digit' } : {}),
-  });
-
-  const weekdayString = now.toLocaleDateString([], { weekday: 'long' });
-  const dateString = now.toLocaleDateString([], {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  });
 
   const taskbarHeight = preferences.taskbarCompact ? 48 : 56;
 
@@ -66,32 +45,12 @@ export const DesktopWidgets: React.FC<DesktopWidgetsProps> = ({
       }}
       className="os-density-widgets hidden lg:flex flex-col gap-3.5 fixed right-6 z-[5] w-[290px] overflow-y-auto os-scroll pr-0.5 pointer-events-auto"
     >
-      {/* Clock & Date Widget */}
+      {/* Client Reviews Widget (reuses existing widgets.clockDate visibility key for compatibility) */}
       {widgets.clockDate && (
-        <section
-          aria-label="Clock and Date Widget"
-          className={`os-density-widget-card p-4 rounded-2xl border border-white/80 shadow-[0_14px_34px_-16px_rgba(15,23,42,0.14)] ${surfaceClass}`}
-        >
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <div className="font-display font-mono-tabular text-3xl font-semibold tracking-tight text-[#0F172A] leading-none">
-                {timeString}
-              </div>
-              <div className="text-xs font-medium text-slate-600 mt-2">
-                {weekdayString} · {dateString}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              aria-label="Configure widgets"
-              title="Configure widgets"
-              className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-[#2563EB] hover:bg-white/70 transition-colors"
-            >
-              <SlidersHorizontal size={13} />
-            </button>
-          </div>
-        </section>
+        <ClientReviewsWidget
+          surfaceClass={surfaceClass}
+          onOpenSettings={onOpenSettings}
+        />
       )}
 
       {/* Events & Achievements Centre (separate from Projects Gallery) */}

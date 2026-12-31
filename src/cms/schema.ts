@@ -315,6 +315,33 @@ export interface PaginatedProjectsResult {
   totalPages: number;
 }
 
+export type ClientReviewStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'archived';
+
+export type ClientReviewSource = 'owner' | 'public';
+
+export interface ClientReviewRecord {
+  id: string;
+  clientName: string;
+  organisation?: string;
+  serviceOrProject?: string;
+  reviewText: string;
+  /** Optional 1–5 star rating; omitted when the client did not give a numeric rating. */
+  rating?: number | null;
+  status: ClientReviewStatus;
+  featured: boolean;
+  order: number;
+  source?: ClientReviewSource;
+  consentGiven?: boolean;
+  consentLanguage?: 'en' | 'sw';
+  consentVersion?: string;
+  consentAt?: string;
+  spamScore?: number;
+  rejectedAt?: string;
+  approvedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type CMSConnectionSource = 'supabase-live' | 'unconnected-baseline' | 'supabase-error';
 
 export interface PortfolioContentSnapshot {
@@ -330,4 +357,6 @@ export interface PortfolioContentSnapshot {
   desktopApps: DesktopAppConfigRecord[];
   /** Optional so older snapshots and fixtures keep working. */
   assistant?: AssistantConfigRecord;
+  /** Optional so older snapshots and fixtures keep working. */
+  reviews?: ClientReviewRecord[];
 }

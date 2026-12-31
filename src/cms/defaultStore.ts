@@ -347,6 +347,7 @@ export const BASELINE_PORTFOLIO_SNAPSHOT: PortfolioContentSnapshot = {
   communityActivities: [],
   contactInformation: INITIAL_CONTACT,
   desktopApps: INITIAL_DESKTOP_APPS,
+  reviews: [],
 };
 
 /**

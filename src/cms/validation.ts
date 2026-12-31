@@ -471,3 +471,103 @@ export const assistantConfigSchema = z.object({
   greeting: z.string().trim().min(1, 'Add a greeting.').max(400),
   faqs: z.array(assistantFaqSchema).max(12, 'Keep it to 12 questions or fewer.'),
 });
+
+const optionalTrimmedText = (max: number, label: string) =>
+  z
+    .string()
+    .nullable()
+    .optional()
+    .transform((v) => {
+      if (typeof v !== 'string') return undefined;
+      const trimmed = v.trim();
+      return trimmed.length > 0 ? trimmed : undefined;
+    })
+    .refine((v) => v === undefined || v.length <= max, `${label} must be ${max} characters or fewer.`);
+
+export const clientReviewSchema = z
+  .object({
+    id: z.string().uuid('Invalid review identifier.').optional(),
+    clientName: z
+      .string()
+      .trim()
+      .min(2, 'Enter the client name (at least 2 characters).')
+      .max(120, 'Client name must be 120 characters or fewer.'),
+    organisation: optionalTrimmedText(120, 'Organisation'),
+    serviceOrProject: optionalTrimmedText(120, 'Service or project'),
+    reviewText: z
+      .string()
+      .trim()
+      .min(15, 'Enter a review of at least 15 characters.')
+      .max(2000, 'Review text must be 2,000 characters or fewer.'),
+    rating: z
+      .number()
+      .nullable()
+      .optional()
+      .transform((v) => (v === undefined || v === null ? null : v))
+      .refine(
+        (v) => v === null || (Number.isInteger(v) && v >= 1 && v <= 5),
+        'Rating must be a whole number between 1 and 5.'
+      ),
+    status: z.enum(['draft', 'pending', 'approved', 'rejected', 'archived']).default('draft'),
+    featured: z.boolean().default(false),
+    order: z
+      .number()
+      .int('Display order must be a whole number.')
+      .min(0, 'Display order cannot be negative.')
+      .max(9999, 'Display order must be 9,999 or lower.')
+      .default(0),
+  })
+  .refine((value) => !value.featured || value.status === 'approved', {
+    message: 'Only approved reviews can be marked as featured.',
+    path: ['featured'],
+  });
+
+export type ClientReviewInput = z.infer<typeof clientReviewSchema>;
+
+/**
+ * Public review submission schema used by /api/reviews.
+ * Intentionally strips any client-supplied status, featured, approval timestamps,
+ * source, or server-managed consent timestamps.
+ */
+export const publicClientReviewSubmissionSchema = z.object({
+  clientName: z
+    .string()
+    .trim()
+    .min(2, 'Display name must be at least 2 characters.')
+    .max(120, 'Display name must be 120 characters or fewer.'),
+  organisation: optionalTrimmedText(120, 'Organisation'),
+  serviceOrProject: z
+    .string()
+    .trim()
+    .min(2, 'Service or project must be at least 2 characters.')
+    .max(120, 'Service or project must be 120 characters or fewer.'),
+  reviewText: z
+    .string()
+    .trim()
+    .min(15, 'Review must be at least 15 characters.')
+    .max(2000, 'Review must be 2,000 characters or fewer.'),
+  rating: z
+    .number()
+    .nullable()
+    .optional()
+    .transform((v) => (v === undefined || v === null ? null : v))
+    .refine(
+      (v) => v === null || (Number.isInteger(v) && v >= 1 && v <= 5),
+      'Rating must be a whole number between 1 and 5.'
+    ),
+  consentGiven: z.literal(true, {
+    message: 'Publication consent is required before submitting a review.',
+  }),
+  consentLanguage: z.enum(['en', 'sw']),
+  website: z.string().max(200).optional().default(''),
+  formLoadedAtMs: z.number().finite().optional(),
+  idempotencyKey: z
+    .string()
+    .trim()
+    .regex(/^[A-Za-z0-9_-]{16,80}$/, 'Invalid idempotency key format.')
+    .optional(),
+});
+
+export type PublicClientReviewSubmissionInput = z.infer<
+  typeof publicClientReviewSubmissionSchema
+>;

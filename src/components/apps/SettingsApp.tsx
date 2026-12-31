@@ -4,8 +4,10 @@ import {
   AppWindow,
   Bell,
   Check,
+  ChevronRight,
   Info,
   LayoutGrid,
+  Lock,
   Palette,
   PanelBottom,
   RefreshCw,
@@ -172,6 +174,20 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
       title: 'All Preferences Reset',
       message: 'System appearance, desktop, taskbar, and accessibility settings restored.',
     });
+  };
+
+  const handleOwnerAccessClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    // Preserve standard browser modifier clicks (new tab / window).
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+      return;
+    }
+    e.preventDefault();
+    if (typeof window !== 'undefined') {
+      if (window.location.pathname !== '/admin') {
+        window.history.pushState({}, '', '/admin');
+      }
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    }
   };
 
   return (
@@ -496,7 +512,7 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                 <div className="space-y-2">
                   {(
                     [
-                      { key: 'clockDate', label: 'Clock & Date Widget' },
+                      { key: 'clockDate', label: 'Client Reviews Widget' },
                       { key: 'eventsAchievements', label: 'Events & Achievements' },
                       { key: 'quickLauncher', label: 'Contact & Social Links' },
                     ] as const
@@ -1052,6 +1068,34 @@ export const SettingsApp: React.FC<SettingsAppProps> = ({
                 >
                   Replay Startup Sequence
                 </button>
+              </div>
+
+              <div className="pt-2 border-t border-slate-200/70">
+                <a
+                  href="/admin"
+                  onClick={handleOwnerAccessClick}
+                  className="group flex items-center justify-between gap-4 min-h-[44px] px-4 py-3.5 rounded-xl border border-slate-200/90 bg-white text-left transition-colors hover:border-[#2563EB]/40 hover:bg-slate-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      aria-hidden="true"
+                      className="w-8 h-8 rounded-lg border border-slate-200/90 bg-slate-50 flex items-center justify-center text-slate-600 group-hover:text-[#2563EB] group-hover:border-[#2563EB]/30 transition-colors shrink-0"
+                    >
+                      <Lock size={14} />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-[#0F172A]">Owner Access</div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        Private content management
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight
+                    size={15}
+                    aria-hidden="true"
+                    className="text-slate-400 group-hover:text-[#2563EB] transition-colors shrink-0"
+                  />
+                </a>
               </div>
             </>
           )}

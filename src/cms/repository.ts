@@ -2,6 +2,7 @@ import { OSAppId } from '../os/types';
 import {
   AchievementRecord,
   AssistantConfigRecord,
+  ClientReviewRecord,
   CommunityActivityRecord,
   ContactInformationRecord,
   DesktopAppConfigRecord,
@@ -54,4 +55,6 @@ export interface ContentRepository {
   getCommunityActivities(): CommunityActivityRecord[];
   getContactInformation(): ContactInformationRecord;
   getAssistantConfig(): AssistantConfigRecord;
+  getReviews(): ClientReviewRecord[];
+  getFeaturedReview(): ClientReviewRecord | undefined;
 }

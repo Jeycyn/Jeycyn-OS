@@ -492,7 +492,7 @@ export function isEmailRelayConfigured(env: NodeJS.ProcessEnv = process.env): bo
 // Reuse a singleton server-side Supabase client per URL/key tuple instead of allocating per request.
 let cachedServiceClient: { cacheKey: string; client: SupabaseClient } | null = null;
 
-function getServerServiceSupabaseClient(env: NodeJS.ProcessEnv = process.env): SupabaseClient | null {
+export function getServerServiceSupabaseClient(env: NodeJS.ProcessEnv = process.env): SupabaseClient | null {
   if (!isServerSupabaseConfigured(env)) return null;
   const url = (env.SUPABASE_URL || '').trim();
   const serviceKey = (env.SUPABASE_SERVICE_ROLE_KEY || '').trim();

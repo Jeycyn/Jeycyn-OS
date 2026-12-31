@@ -13,6 +13,7 @@ import {
   mapMediaRow,
   mapProfileRow,
   mapProjectRow,
+  mapReviewRow,
   mapSpecialtyRow,
 } from '../../lib/supabase/mappers';
 import { defaultContentRepository } from '../defaultStore';
@@ -31,6 +32,8 @@ import {
   AchievementRecord,
   AssistantConfigRecord,
   AuditLogRecord,
+  ClientReviewRecord,
+  ClientReviewStatus,
   CommunityActivityRecord,
   ContactEnquiryRecord,
   ContactEnquiryStatus,
@@ -51,6 +54,8 @@ import {
   communityActivitySchema,
   contactEnquiryUpdateSchema,
   assistantConfigSchema,
+  clientReviewSchema,
+  type ClientReviewInput,
   contactInformationSchema,
   desktopAppConfigSchema,
   experienceSchema,
@@ -70,6 +75,8 @@ export interface AdminWorkspaceData {
   enquiriesSchemaReady: boolean;
   assistant: AssistantConfigRecord;
   assistantSchemaReady: boolean;
+  reviews: ClientReviewRecord[];
+  reviewsSchemaReady: boolean;
   stats: {
     publishedProjects: number;
     draftProjects: number;
@@ -82,6 +89,11 @@ export interface AdminWorkspaceData {
     achievementsCount: number;
     newEnquiriesCount: number;
     totalEnquiriesCount: number;
+    approvedReviewsCount: number;
+    pendingReviewsCount: number;
+    draftReviewsCount: number;
+    rejectedReviewsCount: number;
+    archivedReviewsCount: number;
   };
 }
 
@@ -241,6 +253,36 @@ export async function fetchAdminWorkspaceData(): Promise<AdminWorkspaceData> {
     assistantSchemaReady = false;
   }
 
+  // Client reviews table arrives with migration 0010; keep older databases working.
+  let reviews: ClientReviewRecord[] = [];
+  let reviewsSchemaReady = true;
+  try {
+    const reviewsRes = await withTimeout(
+      Promise.resolve(
+        client
+          .from('cms_reviews')
+          .select('*')
+          .order('featured', { ascending: false })
+          .order('sort_order', { ascending: true })
+          .order('updated_at', { ascending: false })
+      ),
+      8000,
+      'fetch_reviews'
+    );
+    if (reviewsRes.error) {
+      reviewsSchemaReady = false;
+      structuredLog('warn', 'admin-cms', 'reviews_table_unavailable', {
+        error: reviewsRes.error.message,
+      });
+    } else {
+      reviews = (reviewsRes.data ?? []).map((r) =>
+        mapReviewRow(r as Record<string, unknown>)
+      );
+    }
+  } catch {
+    reviewsSchemaReady = false;
+  }
+
   const baseline = defaultContentRepository.getSnapshot();
   const mediaAssets: Record<string, MediaAssetRecord> = {};
   for (const row of mediaRes.data ?? []) {
@@ -284,6 +326,7 @@ export async function fetchAdminWorkspaceData(): Promise<AdminWorkspaceData> {
       desktopAppsRes.data && desktopAppsRes.data.length > 0
         ? desktopAppsRes.data.map((r) => mapDesktopAppRow(r as Record<string, unknown>))
         : baseline.desktopApps,
+    reviews,
   };
 
   return {
@@ -293,6 +336,8 @@ export async function fetchAdminWorkspaceData(): Promise<AdminWorkspaceData> {
     enquiriesSchemaReady,
     assistant,
     assistantSchemaReady,
+    reviews,
+    reviewsSchemaReady,
     stats: {
       publishedProjects: projects.filter((p) => p.status === 'published').length,
       draftProjects: projects.filter((p) => p.status === 'draft').length,
@@ -311,6 +356,11 @@ export async function fetchAdminWorkspaceData(): Promise<AdminWorkspaceData> {
       achievementsCount: achievements.length,
       newEnquiriesCount: enquiries.filter((e) => e.status === 'new').length,
       totalEnquiriesCount: enquiries.length,
+      approvedReviewsCount: reviews.filter((r) => r.status === 'approved').length,
+      pendingReviewsCount: reviews.filter((r) => r.status === 'pending').length,
+      draftReviewsCount: reviews.filter((r) => r.status === 'draft').length,
+      rejectedReviewsCount: reviews.filter((r) => r.status === 'rejected').length,
+      archivedReviewsCount: reviews.filter((r) => r.status === 'archived').length,
     },
   };
 }
@@ -948,6 +998,131 @@ export async function deleteContactEnquiry(id: string, senderName: string): Prom
   const { error } = await client.from('cms_contact_enquiries').delete().eq('id', id);
   if (error) throw new Error(error.message);
   await logAudit('delete', 'contact_enquiries', id, `Deleted enquiry from "${senderName}"`);
+}
+
+export async function saveClientReview(input: ClientReviewInput): Promise<ClientReviewRecord> {
+  const client = requireClient();
+  const parsed = clientReviewSchema.parse(input);
+  const shouldFeature = parsed.status === 'approved' && parsed.featured;
+
+  const payload: Record<string, unknown> = {
+    client_name: parsed.clientName,
+    organisation: parsed.organisation ?? null,
+    service_or_project: parsed.serviceOrProject ?? null,
+    review_text: parsed.reviewText,
+    rating: parsed.rating,
+    status: parsed.status,
+    // Apply featured via the atomic RPC after save so single-featured invariants hold cleanly.
+    featured: false,
+    sort_order: parsed.order,
+    approved_at: parsed.status === 'approved' ? new Date().toISOString() : null,
+  };
+
+  let savedRow: Record<string, unknown> | null = null;
+
+  if (parsed.id) {
+    // Preserve original approved_at when editing an already-approved review.
+    delete payload.approved_at;
+    if (parsed.status === 'draft' || parsed.status === 'pending' || parsed.status === 'rejected') {
+      payload.approved_at = null;
+    }
+    if (parsed.status === 'rejected') {
+      payload.rejected_at = new Date().toISOString();
+    } else {
+      payload.rejected_at = null;
+    }
+    const { data, error } = await client
+      .from('cms_reviews')
+      .update(payload)
+      .eq('id', parsed.id)
+      .select('*')
+      .single();
+    if (error) throw new Error(error.message);
+    savedRow = data as Record<string, unknown>;
+  } else {
+    const { data, error } = await client
+      .from('cms_reviews')
+      .insert(payload)
+      .select('*')
+      .single();
+    if (error) throw new Error(error.message);
+    savedRow = data as Record<string, unknown>;
+  }
+
+  let mapped = mapReviewRow(savedRow);
+
+  if (shouldFeature) {
+    mapped = await setFeaturedClientReview(mapped.id, true);
+  } else if (parsed.id && !shouldFeature && mapped.featured) {
+    mapped = await setFeaturedClientReview(mapped.id, false);
+  } else {
+    await logAudit(parsed.id ? 'update' : 'insert', 'cms_reviews', mapped.id, `Saved review for "${mapped.clientName}"`);
+    clearPublicContentCache();
+  }
+
+  return mapped;
+}
+
+export async function setClientReviewStatus(
+  id: string,
+  status: ClientReviewStatus
+): Promise<ClientReviewRecord> {
+  const client = requireClient();
+  const payload: Record<string, unknown> = {
+    status,
+  };
+  if (status !== 'approved') {
+    payload.featured = false;
+  }
+  if (status === 'draft' || status === 'pending' || status === 'rejected') {
+    payload.approved_at = null;
+  } else if (status === 'approved') {
+    payload.approved_at = new Date().toISOString();
+  }
+  payload.rejected_at = status === 'rejected' ? new Date().toISOString() : null;
+
+  const { data, error } = await client
+    .from('cms_reviews')
+    .update(payload)
+    .eq('id', id)
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+
+  const mapped = mapReviewRow(data as Record<string, unknown>);
+  await logAudit('update', 'cms_reviews', mapped.id, `Changed review status to ${status}`);
+  clearPublicContentCache();
+  return mapped;
+}
+
+export async function setFeaturedClientReview(
+  id: string,
+  featured: boolean
+): Promise<ClientReviewRecord> {
+  const client = requireClient();
+  const { data, error } = await client.rpc('set_featured_client_review', {
+    target_review_id: id,
+    should_feature: featured,
+  });
+  if (error) throw new Error(error.message);
+
+  const mapped = mapReviewRow(data as Record<string, unknown>);
+  await logAudit(
+    'update',
+    'cms_reviews',
+    mapped.id,
+    featured ? `Featured review from "${mapped.clientName}"` : `Unfeatured review from "${mapped.clientName}"`
+  );
+  clearPublicContentCache();
+  return mapped;
+}
+
+export async function deleteClientReview(id: string, clientName: string): Promise<void> {
+  const client = requireClient();
+  const { error } = await client.from('cms_reviews').delete().eq('id', id);
+  if (error) throw new Error(error.message);
+  await logAudit('delete', 'cms_reviews', id, `Deleted review from "${clientName}"`);
+  clearPublicContentCache();
 }
 
 export function buildCmsBackupExport(

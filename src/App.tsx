@@ -34,9 +34,14 @@ import { WindowManagerProvider, useWindowManager } from './os/WindowManagerConte
 import { CANONICAL_SITE_ORIGIN, SITE_METADATA, buildCanonicalUrl } from './config/site';
 
 const AdminPortal = lazy(() => import('./components/admin/AdminPortal'));
+const PublicReviewPage = lazy(() => import('./components/reviews/PublicReviewPage'));
 
 function isAdminPath(pathname: string): boolean {
   return pathname === '/admin' || pathname.startsWith('/admin/');
+}
+
+function isReviewPath(pathname: string): boolean {
+  return pathname === '/review' || pathname === '/review/';
 }
 
 function JeycynEnvironment() {
@@ -686,7 +691,12 @@ export default function App() {
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const adminRoute = isAdminPath(pathname);
-    document.title = adminRoute ? SITE_METADATA.adminTitle : SITE_METADATA.title;
+    const reviewRoute = isReviewPath(pathname);
+    document.title = adminRoute
+      ? SITE_METADATA.adminTitle
+      : reviewRoute
+        ? 'Share a Client Review — JEYCYN OS'
+        : SITE_METADATA.title;
 
     let robotsMeta = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
     if (!robotsMeta) {
@@ -697,7 +707,7 @@ export default function App() {
     robotsMeta.content = adminRoute ? 'noindex, nofollow, noarchive' : 'index, follow';
 
     const existingCanonical = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
-    if (adminRoute) {
+    if (adminRoute || reviewRoute) {
       existingCanonical?.remove();
     } else if (pathname === '/') {
       const canonical = existingCanonical ?? document.createElement('link');
@@ -728,6 +738,18 @@ export default function App() {
             }
           >
             <AdminPortal onExitToOS={navigateToOS} />
+          </Suspense>
+        </div>
+      ) : isReviewPath(pathname) ? (
+        <div className="h-dvh w-screen overflow-y-auto bg-[#F6F8FB]">
+          <Suspense
+            fallback={
+              <div className="min-h-screen flex items-center justify-center text-sm text-slate-600">
+                Loading client review form…
+              </div>
+            }
+          >
+            <PublicReviewPage onExitToOS={navigateToOS} />
           </Suspense>
         </div>
       ) : (

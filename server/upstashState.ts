@@ -253,26 +253,26 @@ end
 return redis.call('DEL', key)
 `;
 
-export type IdempotencyAcquireResult =
+export type IdempotencyAcquireResult<TResponse = ContactSubmissionResponse> =
   | { status: 'acquired'; lockToken: string }
-  | { status: 'hit'; response: ContactSubmissionResponse }
+  | { status: 'hit'; response: TResponse }
   | { status: 'conflict' }
   | { status: 'inflight' };
 
-export type IdempotencyWaitResult =
-  | { status: 'hit'; response: ContactSubmissionResponse }
+export type IdempotencyWaitResult<TResponse = ContactSubmissionResponse> =
+  | { status: 'hit'; response: TResponse }
   | { status: 'conflict' }
   | { status: 'released' }
   | { status: 'timeout' };
 
-interface StoredIdempotencyRecord {
+interface StoredIdempotencyRecord<TResponse = ContactSubmissionResponse> {
   state: 'inflight' | 'completed';
   payloadHash: string;
   lockToken?: string;
-  response?: ContactSubmissionResponse;
+  response?: TResponse;
 }
 
-export class UpstashIdempotencyStore {
+export class UpstashIdempotencyStore<TResponse = ContactSubmissionResponse> {
   private readonly redis: UpstashRedisClient;
   private readonly ttlMs: number;
   private readonly inFlightTtlMs: number;
@@ -291,7 +291,7 @@ export class UpstashIdempotencyStore {
     return `jeycyn:idem:${key}`;
   }
 
-  async acquire(key: string, payloadHash: string): Promise<IdempotencyAcquireResult> {
+  async acquire(key: string, payloadHash: string): Promise<IdempotencyAcquireResult<TResponse>> {
     const lockToken = crypto.randomUUID();
     const result = await this.redis.command<unknown[]>([
       'EVAL',
@@ -318,7 +318,7 @@ export class UpstashIdempotencyStore {
       return { status: 'inflight' };
     }
     if (status === 'hit' && typeof result[1] === 'string') {
-      const parsed = JSON.parse(result[1]) as StoredIdempotencyRecord;
+      const parsed = JSON.parse(result[1]) as StoredIdempotencyRecord<TResponse>;
       if (parsed.response) {
         return { status: 'hit', response: parsed.response };
       }
@@ -331,7 +331,7 @@ export class UpstashIdempotencyStore {
     key: string,
     payloadHash: string,
     options?: { maxWaitMs?: number; pollIntervalMs?: number }
-  ): Promise<IdempotencyWaitResult> {
+  ): Promise<IdempotencyWaitResult<TResponse>> {
     const maxWaitMs = options?.maxWaitMs ?? 3500;
     const pollIntervalMs = options?.pollIntervalMs ?? 150;
     const deadline = Date.now() + maxWaitMs;
@@ -343,9 +343,9 @@ export class UpstashIdempotencyStore {
         return { status: 'released' };
       }
 
-      let parsed: StoredIdempotencyRecord;
+      let parsed: StoredIdempotencyRecord<TResponse>;
       try {
-        parsed = JSON.parse(raw) as StoredIdempotencyRecord;
+        parsed = JSON.parse(raw) as StoredIdempotencyRecord<TResponse>;
       } catch {
         return { status: 'conflict' };
       }
@@ -365,9 +365,9 @@ export class UpstashIdempotencyStore {
     key: string,
     payloadHash: string,
     lockToken: string,
-    response: ContactSubmissionResponse
+    response: TResponse
   ): Promise<boolean> {
-    const record: StoredIdempotencyRecord = {
+    const record: StoredIdempotencyRecord<TResponse> = {
       state: 'completed',
       payloadHash,
       response,
@@ -438,6 +438,51 @@ export function createUpstashContactGuards(options: {
       keyPrefix: 'email',
     }),
     idempotencyStore: new UpstashIdempotencyStore({
+      redis,
+      ttlMs: windowMs,
+      inFlightTtlMs: 60 * 1000,
+    }),
+  };
+}
+
+export interface UpstashReviewGuards<TResponse = { httpStatus: number; body: Record<string, unknown> }> {
+  ipLimiter: UpstashSlidingWindowRateLimiter;
+  globalLimiter: UpstashSlidingWindowRateLimiter;
+  idempotencyStore: UpstashIdempotencyStore<TResponse>;
+}
+
+export function createUpstashReviewGuards<
+  TResponse = { httpStatus: number; body: Record<string, unknown> },
+>(options: {
+  env?: NodeJS.ProcessEnv;
+  fetchFn?: FetchLike;
+  timeoutMs?: number;
+}): UpstashReviewGuards<TResponse> | null {
+  const config = resolveUpstashConfig(options.env ?? process.env);
+  if (!config) return null;
+
+  const redis = new UpstashRedisClient({
+    url: config.url,
+    token: config.token,
+    fetchFn: options.fetchFn,
+    timeoutMs: options.timeoutMs,
+  });
+
+  const windowMs = 15 * 60 * 1000;
+  return {
+    ipLimiter: new UpstashSlidingWindowRateLimiter({
+      redis,
+      windowMs,
+      maxRequests: 3,
+      keyPrefix: 'review-ip',
+    }),
+    globalLimiter: new UpstashSlidingWindowRateLimiter({
+      redis,
+      windowMs,
+      maxRequests: 30,
+      keyPrefix: 'review-global',
+    }),
+    idempotencyStore: new UpstashIdempotencyStore<TResponse>({
       redis,
       ttlMs: windowMs,
       inFlightTtlMs: 60 * 1000,

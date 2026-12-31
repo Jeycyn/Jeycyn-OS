@@ -20,6 +20,7 @@ import {
   SlidingWindowRateLimiter,
   verifyOwnerBearerToken,
 } from './server/contactApi.ts';
+import { handlePublicReviewSubmission } from './server/reviewsApi.ts';
 import { CANONICAL_SITE_ORIGIN, SITE_METADATA } from './src/config/site.ts';
 
 const PORT = parseIntEnv(process.env.PORT, 3000, { min: 1, max: 65535 });
@@ -81,6 +82,16 @@ const contactGlobalEmailRateLimiter = new SlidingWindowRateLimiter({
 const contactIdempotencyCache = new ContactIdempotencyCache({
   ttlMs: 15 * 60 * 1000,
   maxEntries: 5_000,
+});
+
+const reviewIpRateLimiter = new SlidingWindowRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 3,
+});
+
+const reviewGlobalRateLimiter = new SlidingWindowRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 30,
 });
 
 function structuredServerLog(
@@ -313,6 +324,63 @@ async function startServer() {
     }
   });
 
+  app.post('/api/reviews', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+      const originAllowed = isAllowedRequestOrigin({
+        origin: typeof req.headers.origin === 'string' ? req.headers.origin : undefined,
+        appUrl: process.env.APP_URL,
+        corsAllowedOrigin: process.env.CORS_ALLOWED_ORIGIN,
+        requestHost: req.get('host'),
+        isProduction: IS_PRODUCTION,
+      });
+
+      if (!originAllowed) {
+        structuredServerLog('warn', 'review_origin_rejected', {
+          hasOrigin: Boolean(req.headers.origin),
+        });
+        res.status(403).json({
+          ok: false,
+          code: 'VALIDATION_ERROR',
+          message: 'Cross-origin review submission is not permitted.',
+        });
+        return;
+      }
+
+      const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+      const result = await handlePublicReviewSubmission({
+        body: req.body,
+        ip: clientIp,
+        env: process.env,
+        rateLimiter: reviewIpRateLimiter,
+        globalRateLimiter: reviewGlobalRateLimiter,
+        onInternalError: (event, detail) => {
+          structuredServerLog('error', event, { detail: sanitizeServerLogDetail(detail) });
+        },
+      });
+
+      if (result.body.retryAfterSeconds) {
+        res.setHeader('Retry-After', String(result.body.retryAfterSeconds));
+      }
+
+      structuredServerLog(result.body.ok ? 'info' : 'warn', 'public_review_processed', {
+        code: result.body.code,
+        status: result.httpStatus,
+      });
+
+      res.status(result.httpStatus).json(result.body);
+    } catch (err) {
+      structuredServerLog('error', 'public_review_exception', {
+        message: sanitizeServerLogDetail(err instanceof Error ? err.message : 'Unexpected server error'),
+      });
+      res.status(500).json({
+        ok: false,
+        code: 'DATABASE_ERROR',
+        message: 'Unexpected server error while processing review.',
+      });
+    }
+  });
+
   // Always return JSON 404 for unknown API endpoints instead of SPA HTML fallback.
   app.use('/api', (_req, res) => {
     res.status(404).json({ ok: false, error: 'API route not found.' });
@@ -405,6 +473,10 @@ async function startServer() {
     };
 
     app.get('/', (req, res) => {
+      sendAppShell(req, res, { isAdmin: false });
+    });
+
+    app.get(['/review', '/review/'], (req, res) => {
       sendAppShell(req, res, { isAdmin: false });
     });
 

@@ -1,9 +1,11 @@
 import { OSAppId } from '../os/types';
 import { DEFAULT_ASSISTANT_CONFIG } from './assistantDefaults';
 import { ContentRepository, ProjectQueryFilter } from './repository';
+import { filterApprovedReviews, selectFeaturedReview, sortApprovedReviews } from './reviews';
 import {
   AchievementRecord,
   AssistantConfigRecord,
+  ClientReviewRecord,
   CommunityActivityRecord,
   ContactInformationRecord,
   DesktopAppConfigRecord,
@@ -54,6 +56,7 @@ export class SnapshotContentRepository implements ContentRepository {
         (c) => c.published && (c.status ?? 'published') === 'published'
       ),
       desktopApps: raw.desktopApps.filter((a) => a.enabled),
+      reviews: filterApprovedReviews(raw.reviews),
     };
   }
 
@@ -230,5 +233,13 @@ export class SnapshotContentRepository implements ContentRepository {
 
   getAssistantConfig(): AssistantConfigRecord {
     return this.snapshot.assistant ?? DEFAULT_ASSISTANT_CONFIG;
+  }
+
+  getReviews(): ClientReviewRecord[] {
+    return sortApprovedReviews(this.snapshot.reviews ?? []);
+  }
+
+  getFeaturedReview(): ClientReviewRecord | undefined {
+    return selectFeaturedReview(this.snapshot.reviews);
   }
 }
